@@ -154,6 +154,45 @@ class ProductoController extends Controller
     }
 
     /**
+     * Elimina varios productos a la vez; omite los que tienen consumos técnicos registrados.
+     */
+    public function destroyMultiple(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'series' => ['required', 'array', 'min:1', 'max:500'],
+            'series.*' => ['required', 'string', 'max:50'],
+        ], [
+            'series.required' => 'Selecciona al menos un equipo para eliminar.',
+        ]);
+
+        $productos = Producto::withCount('consumos')
+            ->whereIn('numero_serie', array_unique($validated['series']))
+            ->get();
+
+        [$conConsumos, $eliminables] = $productos->partition(fn (Producto $producto) => $producto->consumos_count > 0);
+
+        DB::transaction(function () use ($eliminables) {
+            // Uno por uno para que el observer descuente el stock de cada categoría
+            $eliminables->each(fn (Producto $producto) => $producto->delete());
+        });
+
+        $redireccion = redirect()->route('productos.index', $request->only(['buscar', 'categoria', 'estado', 'tipo']));
+
+        if ($eliminables->isNotEmpty()) {
+            $redireccion->with('status', $eliminables->count() === 1
+                ? 'Se eliminó 1 equipo del inventario.'
+                : "Se eliminaron {$eliminables->count()} equipos del inventario.");
+        }
+
+        if ($conConsumos->isNotEmpty()) {
+            $redireccion->with('error', 'No se eliminaron '.$conConsumos->count().' equipo(s) porque tienen consumos técnicos registrados: '
+                .$conConsumos->pluck('numero_serie')->implode(', ').'.');
+        }
+
+        return $redireccion;
+    }
+
+    /**
      * API / AJAX: Escanear código de barras para verificación rápida y salidas (CU-05).
      */
     public function scanBarcode(Request $request, string $serie): JsonResponse
