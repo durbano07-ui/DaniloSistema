@@ -58,6 +58,7 @@ Route::middleware(['auth', 'can:gestionar-almacen'])->group(function () {
 });
 
 Route::middleware(['auth', 'can:gestionar-inventario'])->group(function () {
+    Route::delete('/productos/eliminar-multiple', [ProductoController::class, 'destroyMultiple'])->name('productos.destroy-multiple');
     Route::resource('productos', ProductoController::class)->except(['show']);
     Route::get('/productos/{producto}/seriales', [SerialUnidadController::class, 'index'])->name('productos.seriales.index');
     Route::post('/productos/{producto}/seriales', [SerialUnidadController::class, 'store'])->name('productos.seriales.store');

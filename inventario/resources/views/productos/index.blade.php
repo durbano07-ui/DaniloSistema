@@ -5,6 +5,50 @@
 
     <div class="space-y-6"
          x-data="{
+             // Selección múltiple para eliminar (se conserva al cambiar de página o de filtro)
+             seleccionados: [],
+             seriesPagina: @js($productos->pluck('numero_serie')->values()),
+             claveSeleccion: 'inventario.seleccionEliminar',
+             init() {
+                 try {
+                     const guardados = JSON.parse(sessionStorage.getItem(this.claveSeleccion) || '[]');
+                     if (Array.isArray(guardados)) this.seleccionados = guardados;
+                 } catch (e) {}
+                 this.$watch('seleccionados', (valor) => {
+                     try {
+                         sessionStorage.setItem(this.claveSeleccion, JSON.stringify(valor));
+                     } catch (e) {}
+                 });
+             },
+             get todosSeleccionados() {
+                 return this.seriesPagina.length > 0 && this.seriesPagina.every(s => this.seleccionados.includes(s));
+             },
+             get seleccionadosOtrasPaginas() {
+                 return this.seleccionados.filter(s => !this.seriesPagina.includes(s)).length;
+             },
+             alternarTodos() {
+                 if (this.todosSeleccionados) {
+                     this.seleccionados = this.seleccionados.filter(s => !this.seriesPagina.includes(s));
+                 } else {
+                     this.seleccionados = [...new Set([...this.seleccionados, ...this.seriesPagina])];
+                 }
+             },
+             limpiarSeleccion() {
+                 this.seleccionados = [];
+             },
+             confirmarEliminacionMultiple(e) {
+                 const n = this.seleccionados.length;
+                 const otras = this.seleccionadosOtrasPaginas;
+                 const aviso = otras > 0 ? ` (${otras} de otras páginas)` : '';
+                 if (!confirm(`¿Eliminar ${n} ${n === 1 ? 'equipo' : 'equipos'}${aviso} del inventario? Esta acción no se puede deshacer. Los equipos con consumos técnicos registrados no se eliminarán.`)) {
+                     e.preventDefault();
+                     return;
+                 }
+                 try {
+                     sessionStorage.removeItem(this.claveSeleccion);
+                 } catch (err) {}
+             },
+
              labelModalOpen: false,
              activeLabel: { serie: '', nombre: '', categoria: '', almacen: '', tipo: 'unitario', cantidad: 1, unidad: 'unidades' },
              showLabel(serie, nombre, categoria, almacen, tipo = 'unitario', cantidad = 1, unidad = 'unidades') {
@@ -197,6 +241,38 @@
             </div>
         </div>
 
+        <!-- Barra de selección múltiple -->
+        <div x-show="seleccionados.length > 0" x-cloak x-transition
+             class="sticky top-2 z-20 flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-ink-900 text-white shadow-lg">
+            <span class="text-xs font-semibold">
+                <span x-text="seleccionados.length"></span>
+                <span x-text="seleccionados.length === 1 ? 'equipo seleccionado' : 'equipos seleccionados'"></span>
+                <span x-show="seleccionadosOtrasPaginas > 0" class="font-normal text-ink-300"
+                      x-text="'· ' + seleccionadosOtrasPaginas + ' en otras páginas'"></span>
+            </span>
+            <div class="flex items-center gap-2">
+                <button type="button" @click="limpiarSeleccion()"
+                        class="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-ink-200 hover:text-white hover:bg-ink-700 transition-colors cursor-pointer">
+                    Quitar selección
+                </button>
+                <form method="POST" action="{{ route('productos.destroy-multiple', request()->only(['buscar', 'categoria', 'estado', 'tipo'])) }}"
+                      @submit="confirmarEliminacionMultiple($event)">
+                    @csrf
+                    @method('DELETE')
+                    <template x-for="serie in seleccionados" :key="serie">
+                        <input type="hidden" name="series[]" :value="serie" />
+                    </template>
+                    <button type="submit"
+                            class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm transition-colors cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                        </svg>
+                        <span>Eliminar seleccionados</span>
+                    </button>
+                </form>
+            </div>
+        </div>
+
         <!-- Products Table -->
         <div class="bg-white border border-ink-200 rounded-2xl shadow-card overflow-hidden">
             @if ($productos->isEmpty())
@@ -222,6 +298,13 @@
                     <table class="tabla-responsiva w-full text-left border-collapse">
                         <thead>
                             <tr class="border-b border-ink-200 bg-ink-50 text-xs font-semibold uppercase tracking-wider text-ink-500">
+                                <th class="py-4 pl-6 pr-0 w-10">
+                                    <input type="checkbox"
+                                           :checked="todosSeleccionados"
+                                           @change="alternarTodos()"
+                                           aria-label="Seleccionar todos los equipos de esta página"
+                                           class="rounded border-ink-300 text-brand-600 focus:ring-brand-600/30 cursor-pointer" />
+                                </th>
                                 <th class="py-4 px-6">Serie / Código de Barras</th>
                                 <th class="py-4 px-6">Producto</th>
                                 <th class="py-4 px-6">Categoría</th>
@@ -233,7 +316,15 @@
                         </thead>
                         <tbody class="divide-y divide-ink-100 text-sm">
                             @foreach ($productos as $producto)
-                                <tr class="hover:bg-ink-50/80 transition-colors group">
+                                <tr class="hover:bg-ink-50/80 transition-colors group"
+                                    :class="seleccionados.includes(@js($producto->numero_serie)) ? 'bg-brand-50/60' : ''">
+                                    <td class="py-4 pl-6 pr-0 w-10" data-label="Seleccionar">
+                                        <input type="checkbox"
+                                               value="{{ $producto->numero_serie }}"
+                                               x-model="seleccionados"
+                                               aria-label="Seleccionar {{ $producto->numero_serie }}"
+                                               class="rounded border-ink-300 text-brand-600 focus:ring-brand-600/30 cursor-pointer" />
+                                    </td>
                                     <td class="py-4 px-6 font-mono text-brand-600 font-semibold whitespace-nowrap">
                                         {{ $producto->numero_serie }}
                                     </td>
