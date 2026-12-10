@@ -72,7 +72,7 @@
                  });
              },
              printLabel() {
-                 window.print();
+                 window.imprimirPOS(this.$refs.zonaEtiqueta);
              },
 
              // Códigos por unidad de un lote (se guardan en la BD y se vuelven a ver desde aquí)
@@ -448,10 +448,12 @@
                     <button type="button" @click="labelModalOpen = false" class="text-ink-500 hover:text-ink-900">&times;</button>
                 </div>
 
+                <!-- Zona que se imprime en formato POS (etiqueta + códigos por unidad) -->
+                <div x-ref="zonaEtiqueta" class="space-y-4 print:space-y-2">
                 <!-- Etiqueta Adhesiva (Optimizada para pantalla e impresión térmica) -->
-                <div class="bg-ink-50 text-ink-900 p-4 rounded-xl border border-ink-200 text-center space-y-1 shadow-xs">
-                    <div class="text-[10px] font-black uppercase tracking-widest text-ink-500">Inventory</div>
-                    <div class="text-sm font-bold truncate text-ink-900" x-text="activeLabel.nombre"></div>
+                <div class="bg-ink-50 text-ink-900 p-4 rounded-xl border border-ink-200 text-center space-y-1 shadow-xs print:bg-white print:border-0 print:shadow-none print:p-0 print:rounded-none">
+                    <div class="text-[10px] font-black uppercase tracking-widest text-ink-500 print:text-black">Inventory</div>
+                    <div class="text-sm font-bold truncate text-ink-900 print:whitespace-normal print:overflow-visible print:text-black" x-text="activeLabel.nombre"></div>
                     <template x-if="activeLabel.tipo === 'lote'">
                         <div class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-brand-50 text-brand-600 border border-brand-200 my-0.5">
                             <span>LOTE:</span>
@@ -463,11 +465,10 @@
                         <svg x-ref="printLabelSvg" class="w-full h-auto bg-white"></svg>
                         <!-- Serial legible bajo el código de barras -->
                         <p class="font-mono text-sm font-bold tracking-wide text-ink-950 break-all leading-tight">
-                            <span class="text-[10px] font-semibold text-ink-500 tracking-normal">S/N</span>
                             <span x-text="activeLabel.serie"></span>
                         </p>
                     </div>
-                    <div class="flex items-center justify-between text-[10px] text-ink-500 font-medium px-2 pt-1 border-t border-ink-200">
+                    <div class="flex items-center justify-between text-[10px] text-ink-500 font-medium px-2 pt-1 border-t border-ink-200 print:text-black print:border-black">
                         <span x-text="activeLabel.categoria"></span>
                         <span x-text="activeLabel.almacen"></span>
                     </div>
@@ -506,10 +507,10 @@
                                         class="text-[11px] font-bold text-brand-600 hover:underline cursor-pointer disabled:opacity-60"
                                         x-text="'Generar ' + unidadesFaltantes + ' faltantes'"></button>
                             </div>
-                            <div x-ref="unidadesGrid" class="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-3 gap-2">
+                            <div x-ref="unidadesGrid" class="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-1 gap-2">
                                 <template x-for="codigo in unidades.lista" :key="codigo">
-                                    <div class="p-2 rounded-lg border border-dashed border-ink-300 text-center break-inside-avoid">
-                                        <p class="text-[10px] font-semibold text-ink-700 truncate" x-text="activeLabel.nombre"></p>
+                                    <div class="p-2 rounded-lg border border-dashed border-ink-300 text-center break-inside-avoid print:rounded-none print:border-black print:border-x-0 print:border-t-0">
+                                        <p class="text-[10px] font-semibold text-ink-700 truncate print:text-black" x-text="activeLabel.nombre"></p>
                                         <svg :data-barcode="codigo" class="w-full h-auto bg-white"></svg>
                                         <p class="font-mono text-xs font-bold text-ink-950 break-all leading-tight" x-text="codigo"></p>
                                     </div>
@@ -520,6 +521,7 @@
                         <p x-show="unidades.error" x-text="unidades.error" class="text-xs text-rose-600 font-medium print:hidden"></p>
                     </div>
                 </template>
+                </div>
 
                 <div class="flex items-center justify-end gap-2 pt-2 print:hidden">
                     <button type="button" @click="labelModalOpen = false" class="px-4 py-2 rounded-xl bg-ink-50 text-ink-500 text-xs font-semibold hover:bg-ink-100">
