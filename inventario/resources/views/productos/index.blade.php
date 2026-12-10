@@ -63,12 +63,10 @@
                          window.JsBarcode(this.$refs.printLabelSvg, serie, {
                              format: 'CODE128',
                              lineColor: '#0A0A0A',
-                             width: 1.8,
-                             height: 45,
-                             displayValue: true,
-                             font: 'monospace',
-                             fontSize: 13,
-                             textColor: '#0A0A0A'
+                             width: 2,
+                             height: 50,
+                             displayValue: false,
+                             margin: 12
                          });
                      }
                  });
@@ -134,7 +132,7 @@
                          try {
                              window.JsBarcode(svg, svg.dataset.barcode, {
                                  format: 'CODE128', lineColor: '#0A0A0A', textColor: '#0A0A0A',
-                                 width: 1.3, height: 34, displayValue: true, font: 'monospace', fontSize: 11, margin: 2
+                                 width: 2, height: 40, displayValue: false, margin: 10
                              });
                          } catch (e) {}
                      });
@@ -461,8 +459,13 @@
                             <span x-text="activeLabel.unidad === 'metros' ? 'METROS' : 'UNIDADES'"></span>
                         </div>
                     </template>
-                    <div class="flex items-center justify-center py-1">
-                        <svg x-ref="printLabelSvg" class="max-w-[220px]"></svg>
+                    <div class="flex flex-col items-center justify-center pt-1 pb-1.5 gap-1">
+                        <svg x-ref="printLabelSvg" class="w-full h-auto bg-white"></svg>
+                        <!-- Serial legible bajo el código de barras -->
+                        <p class="font-mono text-sm font-bold tracking-wide text-ink-950 break-all leading-tight">
+                            <span class="text-[10px] font-semibold text-ink-500 tracking-normal">S/N</span>
+                            <span x-text="activeLabel.serie"></span>
+                        </p>
                     </div>
                     <div class="flex items-center justify-between text-[10px] text-ink-500 font-medium px-2 pt-1 border-t border-ink-200">
                         <span x-text="activeLabel.categoria"></span>
@@ -503,11 +506,12 @@
                                         class="text-[11px] font-bold text-brand-600 hover:underline cursor-pointer disabled:opacity-60"
                                         x-text="'Generar ' + unidadesFaltantes + ' faltantes'"></button>
                             </div>
-                            <div x-ref="unidadesGrid" class="grid grid-cols-2 sm:grid-cols-3 print:grid-cols-3 gap-2">
+                            <div x-ref="unidadesGrid" class="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-3 gap-2">
                                 <template x-for="codigo in unidades.lista" :key="codigo">
                                     <div class="p-2 rounded-lg border border-dashed border-ink-300 text-center break-inside-avoid">
                                         <p class="text-[10px] font-semibold text-ink-700 truncate" x-text="activeLabel.nombre"></p>
-                                        <svg :data-barcode="codigo" class="mx-auto max-w-full"></svg>
+                                        <svg :data-barcode="codigo" class="w-full h-auto bg-white"></svg>
+                                        <p class="font-mono text-xs font-bold text-ink-950 break-all leading-tight" x-text="codigo"></p>
                                     </div>
                                 </template>
                             </div>

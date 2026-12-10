@@ -1,10 +1,11 @@
 import Alpine from 'alpinejs';
 import JsBarcode from 'jsbarcode';
-import { Html5Qrcode } from 'html5-qrcode';
+import { Html5Qrcode, Html5QrcodeSupportedFormats } from 'html5-qrcode';
 
 window.Alpine = Alpine;
 window.JsBarcode = JsBarcode;
 window.Html5Qrcode = Html5Qrcode;
+window.Html5QrcodeSupportedFormats = Html5QrcodeSupportedFormats;
 
 // Sintetizador Web Audio API para feedback sonoro inmediato del escáner (sin archivos externos)
 window.playScannerBeep = (type = 'success') => {
