@@ -65,6 +65,8 @@
             </button>
         </div>
 
+        @include('consumos._cambiar-tecnico', ['consumo' => $consumo])
+
         <!-- Comprobante en formato ticket térmico (80mm) -->
         <div class="ticket-print-area max-w-[360px] mx-auto bg-white border border-ink-200 rounded-2xl p-6 shadow-sm font-mono text-xs text-ink-900">
 

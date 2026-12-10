@@ -2,25 +2,31 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Reporte;
-use App\Models\Producto;
+use App\Http\Requests\StoreReporteRequest;
 use App\Models\Almacen;
-use App\Models\Usuario;
 use App\Models\Categoria;
 use App\Models\Consumo;
-use App\Http\Requests\StoreReporteRequest;
+use App\Models\Producto;
+use App\Models\Reporte;
+use App\Models\Usuario;
 use App\Support\ReporteExport;
 use Carbon\Carbon;
 use Dompdf\Dompdf;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Worksheet\Drawing;
+use PhpOffice\PhpSpreadsheet\Worksheet\PageSetup;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\StreamedResponse;
-use Illuminate\Http\Request;
-use Illuminate\View\View;
-use Illuminate\Http\RedirectResponse;
-use Illuminate\Support\Facades\DB;
 
 class ReporteController extends Controller
 {
@@ -104,41 +110,41 @@ class ReporteController extends Controller
 
             if ($validated['tipo'] === 'Inventario General') {
                 $series = Producto::pluck('numero_serie')->toArray();
-                if (!empty($series)) {
+                if (! empty($series)) {
                     $rep->productos()->sync($series);
                 }
             } elseif ($validated['tipo'] === 'Existencias por Bodega') {
-                $almacenIds = !empty($validated['id_almacen'])
+                $almacenIds = ! empty($validated['id_almacen'])
                     ? [$validated['id_almacen']]
                     : Almacen::pluck('id_almacen')->toArray();
-                if (!empty($almacenIds)) {
+                if (! empty($almacenIds)) {
                     $rep->almacenes()->sync($almacenIds);
                 }
             } elseif ($validated['tipo'] === 'Personal y Roles') {
                 $cedulas = Usuario::pluck('numero_cedula')->toArray();
-                if (!empty($cedulas)) {
+                if (! empty($cedulas)) {
                     $rep->usuarios()->sync($cedulas);
                 }
             } elseif ($validated['tipo'] === 'Salidas y Despachos') {
                 $query = Consumo::query();
 
-                if (!empty($validated['fecha_desde'])) {
+                if (! empty($validated['fecha_desde'])) {
                     $query->whereDate('fecha', '>=', $validated['fecha_desde']);
                 }
-                if (!empty($validated['fecha_hasta'])) {
+                if (! empty($validated['fecha_hasta'])) {
                     $query->whereDate('fecha', '<=', $validated['fecha_hasta']);
                 }
-                if (!empty($validated['numero_cedula_tecnico'])) {
+                if (! empty($validated['numero_cedula_tecnico'])) {
                     $query->where('numero_cedula', $validated['numero_cedula_tecnico']);
                 }
-                if (!empty($validated['id_almacen'])) {
+                if (! empty($validated['id_almacen'])) {
                     $query->whereHas('producto', function ($q) use ($validated) {
                         $q->where('id_almacen', $validated['id_almacen']);
                     });
                 }
 
                 $consumoIds = $query->pluck('id_consumo')->toArray();
-                if (!empty($consumoIds)) {
+                if (! empty($consumoIds)) {
                     $rep->consumos()->sync($consumoIds);
                 }
             }
@@ -192,7 +198,7 @@ class ReporteController extends Controller
     /**
      * PDF de existencias (se muestra en el navegador o se descarga).
      */
-    public function existenciasPdf(Request $request): \Illuminate\Http\Response
+    public function existenciasPdf(Request $request): Response
     {
         $html = view('reportes.existencias-pdf', [
             'filas' => ReporteExport::existenciasActuales(),
@@ -205,7 +211,7 @@ class ReporteController extends Controller
         $dompdf->setPaper('A4', 'portrait');
         $dompdf->render();
 
-        $nombre = 'Existencias-' . now()->format('Y-m-d') . '.pdf';
+        $nombre = 'Existencias-'.now()->format('Y-m-d').'.pdf';
         $disposicion = $request->boolean('descargar') ? 'attachment' : 'inline';
 
         return response($dompdf->output(), 200, [
@@ -224,7 +230,7 @@ class ReporteController extends Controller
             'formato' => 'excel',
             'volver' => route('reportes.index', ['tipo' => 'Existencias']),
             'descarga' => route('reportes.existencias.excel.descargar'),
-            'nombreArchivo' => 'Existencias-' . now()->format('Y-m-d') . '.xlsx',
+            'nombreArchivo' => 'Existencias-'.now()->format('Y-m-d').'.xlsx',
             'columnas' => ReporteExport::COLUMNAS_EXISTENCIAS,
             'filas' => ReporteExport::existenciasActuales(),
             'columnaTotal' => 5,
@@ -239,13 +245,13 @@ class ReporteController extends Controller
         $filas = ReporteExport::existenciasActuales();
         $formato = self::getFormato();
 
-        $spreadsheet = new Spreadsheet();
+        $spreadsheet = new Spreadsheet;
         $hoja = $spreadsheet->getActiveSheet();
         $hoja->setTitle('Existencias');
 
         $hoja->setCellValue('A1', $formato['empresa']);
         $hoja->getStyle('A1')->getFont()->setBold(true)->setSize(14);
-        $hoja->setCellValue('A2', 'Reporte de Existencias — ' . now()->format('d/m/Y H:i'));
+        $hoja->setCellValue('A2', 'Reporte de Existencias — '.now()->format('d/m/Y H:i'));
 
         $hoja->fromArray(ReporteExport::COLUMNAS_EXISTENCIAS, null, 'A4');
         $estilo = $hoja->getStyle('A4:F4');
@@ -270,7 +276,7 @@ class ReporteController extends Controller
 
         return response()->streamDownload(function () use ($spreadsheet) {
             (new Xlsx($spreadsheet))->save('php://output');
-        }, 'Existencias-' . now()->format('Y-m-d') . '.xlsx', [
+        }, 'Existencias-'.now()->format('Y-m-d').'.xlsx', [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         ]);
     }
@@ -310,7 +316,7 @@ class ReporteController extends Controller
     /**
      * PDF del Acta de Entrega de salidas (horizontal, formato GRH-FO-16).
      */
-    public function salidasPdf(Request $request): \Illuminate\Http\Response
+    public function salidasPdf(Request $request): Response
     {
         [$desde, $hasta] = self::rangoSalidas($request);
 
@@ -361,13 +367,13 @@ class ReporteController extends Controller
         $filas = ReporteExport::actaSalidas($desde, $hasta);
         $enc = ReporteExport::ENCABEZADO_ACTA_SALIDAS;
 
-        $spreadsheet = new Spreadsheet();
+        $spreadsheet = new Spreadsheet;
         $hoja = $spreadsheet->getActiveSheet();
         $hoja->setTitle('Acta de Entrega');
-        $hoja->getPageSetup()->setOrientation(\PhpOffice\PhpSpreadsheet\Worksheet\PageSetup::ORIENTATION_LANDSCAPE);
+        $hoja->getPageSetup()->setOrientation(PageSetup::ORIENTATION_LANDSCAPE);
 
         // Logo de Fibercom en la esquina superior izquierda
-        $logo = new \PhpOffice\PhpSpreadsheet\Worksheet\Drawing();
+        $logo = new Drawing;
         $logo->setName('Fibercom');
         $logo->setPath(public_path('images/logo-fibercom.png'));
         $logo->setHeight(48);
@@ -378,17 +384,17 @@ class ReporteController extends Controller
 
         $hoja->setCellValue('E2', 'ACTA DE ENTREGA');
         $hoja->getStyle('E2')->getFont()->setBold(true)->setSize(14);
-        $hoja->setCellValue('I1', 'CÓDIGO:');
-        $hoja->setCellValue('J1', $enc['codigo']);
-        $hoja->setCellValue('I2', 'VERSIÓN:');
-        $hoja->setCellValue('J2', $enc['version']);
-        $hoja->setCellValue('I3', 'FECHA:');
-        $hoja->setCellValue('J3', $enc['fecha']);
-        $hoja->getStyle('I1:I3')->getFont()->setBold(true);
-        $hoja->setCellValue('A4', 'Período: ' . Carbon::parse($desde)->format('d/m/Y') . ' al ' . Carbon::parse($hasta)->format('d/m/Y'));
+        $hoja->setCellValue('J1', 'CÓDIGO:');
+        $hoja->setCellValue('K1', $enc['codigo']);
+        $hoja->setCellValue('J2', 'VERSIÓN:');
+        $hoja->setCellValue('K2', $enc['version']);
+        $hoja->setCellValue('J3', 'FECHA:');
+        $hoja->setCellValue('K3', $enc['fecha']);
+        $hoja->getStyle('J1:J3')->getFont()->setBold(true);
+        $hoja->setCellValue('A4', 'Período: '.Carbon::parse($desde)->format('d/m/Y').' al '.Carbon::parse($hasta)->format('d/m/Y'));
 
         $hoja->fromArray(ReporteExport::COLUMNAS_ACTA_SALIDAS, null, 'A5');
-        $estilo = $hoja->getStyle('A5:J5');
+        $estilo = $hoja->getStyle('A5:K5');
         $estilo->getFont()->setBold(true)->getColor()->setRGB('FFFFFF');
         $estilo->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('3B4A57');
 
@@ -400,17 +406,17 @@ class ReporteController extends Controller
             $fila++;
         }
 
-        $hoja->getStyle('A5:J' . max(5, $fila - 1))->getBorders()->getAllBorders()
-            ->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN);
-        $hoja->getStyle('A6:J' . max(6, $fila - 1))->getAlignment()->setVertical(\PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_TOP);
-        foreach (range('A', 'J') as $columna) {
+        $hoja->getStyle('A5:K'.max(5, $fila - 1))->getBorders()->getAllBorders()
+            ->setBorderStyle(Border::BORDER_THIN);
+        $hoja->getStyle('A6:K'.max(6, $fila - 1))->getAlignment()->setVertical(Alignment::VERTICAL_TOP);
+        foreach (range('A', 'K') as $columna) {
             $hoja->getColumnDimension($columna)->setAutoSize(true);
         }
         // Notas con ajuste de texto; columnas de firma con ancho fijo para firmar a mano
-        $hoja->getColumnDimension('F')->setAutoSize(false)->setWidth(45);
-        $hoja->getStyle('F6:F' . max(6, $fila - 1))->getAlignment()->setWrapText(true);
-        $hoja->getColumnDimension('H')->setAutoSize(false)->setWidth(18);
-        $hoja->getColumnDimension('J')->setAutoSize(false)->setWidth(18);
+        $hoja->getColumnDimension('G')->setAutoSize(false)->setWidth(45);
+        $hoja->getStyle('G6:G'.max(6, $fila - 1))->getAlignment()->setWrapText(true);
+        $hoja->getColumnDimension('I')->setAutoSize(false)->setWidth(18);
+        $hoja->getColumnDimension('K')->setAutoSize(false)->setWidth(18);
 
         return response()->streamDownload(function () use ($spreadsheet) {
             (new Xlsx($spreadsheet))->save('php://output');
@@ -427,7 +433,7 @@ class ReporteController extends Controller
         $export = new ReporteExport($reporte);
         $formato = self::getFormato();
 
-        $spreadsheet = new Spreadsheet();
+        $spreadsheet = new Spreadsheet;
         $hoja = $spreadsheet->getActiveSheet();
         $hoja->setTitle(substr($export->codigo(), 0, 31));
 
@@ -436,11 +442,11 @@ class ReporteController extends Controller
         $hoja->getStyle('A1')->getFont()->setBold(true)->setSize(14);
         $hoja->setCellValue('A2', $formato['departamento']);
         $hoja->setCellValue('A4', 'Reporte');
-        $hoja->setCellValue('B4', $export->codigo() . ' — ' . $reporte->tipo);
+        $hoja->setCellValue('B4', $export->codigo().' — '.$reporte->tipo);
         $hoja->setCellValue('A5', 'Fecha');
-        $hoja->setCellValue('B5', \Carbon\Carbon::parse($reporte->fecha)->format('d/m/Y'));
+        $hoja->setCellValue('B5', Carbon::parse($reporte->fecha)->format('d/m/Y'));
         $hoja->setCellValue('A6', 'Emitido por');
-        $hoja->setCellValue('B6', $reporte->usuario?->nombre . ' (' . $reporte->numero_cedula . ')');
+        $hoja->setCellValue('B6', $reporte->usuario?->nombre.' ('.$reporte->numero_cedula.')');
         $hoja->getStyle('A4:A6')->getFont()->setBold(true);
 
         $fila = 8;
@@ -448,7 +454,7 @@ class ReporteController extends Controller
         foreach ($export->secciones() as $seccion) {
             $columnas = count($seccion['encabezados']);
             $maxColumnas = max($maxColumnas, $columnas);
-            $ultima = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($columnas);
+            $ultima = Coordinate::stringFromColumnIndex($columnas);
 
             if ($seccion['titulo']) {
                 $hoja->setCellValue("A{$fila}", $seccion['titulo']);
@@ -546,7 +552,7 @@ class ReporteController extends Controller
         $this->authorize('enviar-reportes');
 
         return redirect()->route('reportes.show', $reporte)
-            ->with('status', 'El reporte #REP-' . str_pad($reporte->id_reporte, 4, '0', STR_PAD_LEFT) . ' ha sido enviado formalmente a la Administración Central.');
+            ->with('status', 'El reporte #REP-'.str_pad($reporte->id_reporte, 4, '0', STR_PAD_LEFT).' ha sido enviado formalmente a la Administración Central.');
     }
 
     /**
