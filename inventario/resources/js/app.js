@@ -41,6 +41,71 @@ window.playScannerBeep = (type = 'success') => {
     }
 };
 
+/**
+ * Imprime solo un elemento en formato de impresora térmica POS (rollo de 80 mm).
+ * Se copia a un iframe aislado con los mismos estilos, sin menú ni encabezados de la página,
+ * y la hoja se ajusta al largo del contenido para no desperdiciar papel.
+ */
+window.imprimirPOS = (elemento, { anchoPapel = 80, margen = 3 } = {}) => {
+    if (!elemento) {
+        return;
+    }
+
+    const estilos = [...document.querySelectorAll('link[rel="stylesheet"], style')]
+        .map((nodo) => nodo.outerHTML)
+        .join('\n');
+
+    const iframe = document.createElement('iframe');
+    iframe.setAttribute('aria-hidden', 'true');
+    iframe.style.cssText = `position:fixed;right:0;bottom:0;width:${anchoPapel}mm;height:0;border:0;visibility:hidden;`;
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument;
+    doc.open();
+    doc.write(`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8">${estilos}
+        <style>
+            html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
+            body { width: ${anchoPapel}mm; }
+            #zona-pos { box-sizing: border-box; width: ${anchoPapel}mm; padding: ${margen}mm; }
+            #zona-pos > * {
+                width: 100% !important; max-width: none !important; margin: 0 !important;
+                border: none !important; box-shadow: none !important; border-radius: 0 !important;
+            }
+            #zona-pos, #zona-pos * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        </style></head>
+        <body><div id="zona-pos">${elemento.outerHTML}</div></body></html>`);
+    doc.close();
+
+    const quitar = () => setTimeout(() => iframe.remove(), 500);
+
+    const imprimir = async () => {
+        try {
+            await Promise.race([doc.fonts?.ready, new Promise((r) => setTimeout(r, 1500))]);
+            await Promise.all([...doc.images].map((img) => (img.complete ? null : new Promise((r) => {
+                img.onload = img.onerror = r;
+            }))));
+
+            // Largo de la hoja = alto real del ticket (px → mm a 96 dpi)
+            const altoMm = Math.ceil((doc.getElementById('zona-pos').scrollHeight * 25.4) / 96) + 2;
+            const pagina = doc.createElement('style');
+            pagina.textContent = `@page { size: ${anchoPapel}mm ${altoMm}mm; margin: 0; }`;
+            doc.head.appendChild(pagina);
+
+            iframe.contentWindow.addEventListener('afterprint', quitar, { once: true });
+            iframe.contentWindow.focus();
+            iframe.contentWindow.print();
+        } finally {
+            setTimeout(() => iframe.isConnected && iframe.remove(), 60000);
+        }
+    };
+
+    // Espera a que carguen las hojas de estilo copiadas antes de medir e imprimir
+    const enlaces = [...doc.querySelectorAll('link[rel="stylesheet"]')];
+    Promise.all(enlaces.map((link) => (link.sheet ? null : new Promise((r) => {
+        link.onload = link.onerror = r;
+    })))).then(imprimir);
+};
+
 // Tablas responsivas: copia el nombre de cada columna a sus celdas para mostrarlas como tarjetas en móvil
 const etiquetarTablas = () => {
     document.querySelectorAll('table.tabla-responsiva').forEach((tabla) => {
