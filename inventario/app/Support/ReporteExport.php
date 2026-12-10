@@ -38,7 +38,7 @@ class ReporteExport
         return $this->codigo().'-'.str($this->reporte->tipo)->slug().'.'.$extension;
     }
 
-    public const COLUMNAS_ACTA_SALIDAS = ['No.', 'Fecha', 'Descripción', 'Cant.', 'Observaciones', 'Notas', 'Quien recibe', 'Firma', 'Quien entrega', 'Firma'];
+    public const COLUMNAS_ACTA_SALIDAS = ['No.', 'Fecha', 'Descripción', 'Serie', 'Cant.', 'Observaciones', 'Notas', 'Quien recibe', 'Firma', 'Quien entrega', 'Firma'];
 
     /**
      * Encabezado fijo del formato "Acta de Entrega" (GRH-FO-16).
@@ -68,6 +68,7 @@ class ReporteExport
                 $i + 1,
                 Carbon::parse($c->fecha)->format('d/m/Y'),
                 self::nombreConUnidad($c->producto),
+                $c->numero_serie,
                 (int) ($c->cantidad ?? 1),
                 $c->motivo,
                 // Notas de seguimiento, de la más antigua a la más reciente

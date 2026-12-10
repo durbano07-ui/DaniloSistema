@@ -185,6 +185,18 @@
         <!-- Modales de Detalle de Orden -->
         @foreach ($ordenes as $orden)
             <div x-show="modalOrden === {{ $orden->id_orden }}"
+                 x-data="{
+                     buscarSerie: '',
+                     series: @js($orden->consumos->pluck('numero_serie')->values()),
+                     coincide(serie) {
+                         const q = this.buscarSerie.trim().toLowerCase();
+                         return !q || serie.toLowerCase().includes(q);
+                     },
+                     get coincidencias() {
+                         return this.series.filter(s => this.coincide(s)).length;
+                     }
+                 }"
+                 x-effect="if (modalOrden === {{ $orden->id_orden }}) { $nextTick(() => $refs.buscadorSerie && $refs.buscadorSerie.focus()); } else { buscarSerie = ''; }"
                  x-cloak
                  x-transition.opacity
                  class="fixed inset-0 z-50 overflow-y-auto flex items-end sm:items-center justify-center p-0 sm:p-4 bg-ink-950/40 backdrop-blur-sm"
@@ -211,6 +223,39 @@
                         </button>
                     </div>
 
+                    <!-- Buscador por serie dentro de la orden -->
+                    @if ($orden->consumos->count() > 1)
+                        <div class="px-6 py-3 border-b border-ink-200 flex items-center gap-3">
+                            <div class="relative flex-1">
+                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-ink-400">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                                    </svg>
+                                </div>
+                                <input type="text"
+                                       x-ref="buscadorSerie"
+                                       x-model="buscarSerie"
+                                       @keydown.enter.prevent
+                                       placeholder="Buscar por serie o escanear..."
+                                       autocomplete="off"
+                                       aria-label="Buscar equipo por serie en esta orden"
+                                       class="w-full pl-9 pr-8 py-2 rounded-xl bg-ink-50 border border-ink-200 text-ink-900 text-xs font-mono focus:bg-white focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 placeholder-ink-400 placeholder:font-sans" />
+                                <button type="button"
+                                        x-show="buscarSerie"
+                                        @click="buscarSerie = ''; $refs.buscadorSerie.focus()"
+                                        class="absolute inset-y-0 right-0 pr-3 flex items-center text-ink-400 hover:text-ink-900"
+                                        aria-label="Limpiar búsqueda">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                                    </svg>
+                                </button>
+                            </div>
+                            <span x-show="buscarSerie.trim()" class="text-[11px] font-semibold whitespace-nowrap"
+                                  :class="coincidencias ? 'text-ink-500' : 'text-rose-600'"
+                                  x-text="coincidencias ? `${coincidencias} de ${series.length}` : 'Sin coincidencias'"></span>
+                        </div>
+                    @endif
+
                     <!-- Equipos de la Orden -->
                     <div class="max-h-[60vh] overflow-y-auto">
                         <table class="tabla-responsiva w-full text-left text-xs">
@@ -226,6 +271,7 @@
                             </thead>
                             @foreach ($orden->consumos as $c)
                                 <tbody class="border-b border-ink-100 last:border-b-0"
+                                       x-show="coincide(@js($c->numero_serie))"
                                        x-data="{
                                            abierto: false,
                                            notas: @js(Gate::allows('gestionar-inventario') ? $c->notas->map(fn ($n) => \App\Http\Controllers\NotaConsumoController::formato($n))->values() : []),
@@ -337,6 +383,9 @@
                                 </tbody>
                             @endforeach
                         </table>
+                        <p x-show="buscarSerie.trim() && !coincidencias" class="px-6 py-8 text-center text-xs text-ink-400">
+                            Ningún equipo de esta orden tiene una serie que coincida con «<span class="font-mono" x-text="buscarSerie.trim()"></span>».
+                        </p>
                     </div>
 
                     <!-- Pie -->

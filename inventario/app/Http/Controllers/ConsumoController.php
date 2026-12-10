@@ -2,17 +2,19 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreConsumoRequest;
 use App\Models\Consumo;
 use App\Models\OrdenSalida;
-use App\Models\Reporte;
-use App\Support\DespachoService;
 use App\Models\Producto;
+use App\Models\Reporte;
 use App\Models\Usuario;
-use App\Http\Requests\StoreConsumoRequest;
-use Illuminate\Http\Request;
-use Illuminate\View\View;
+use App\Support\DespachoService;
+use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
 
 class ConsumoController extends Controller
 {
@@ -69,9 +71,9 @@ class ConsumoController extends Controller
 
         // Normalizar a una lista de items
         $items = [];
-        if (!empty($validated['items']) && is_array($validated['items'])) {
+        if (! empty($validated['items']) && is_array($validated['items'])) {
             $items = $validated['items'];
-        } elseif (!empty($validated['numero_serie'])) {
+        } elseif (! empty($validated['numero_serie'])) {
             $items[] = [
                 'numero_serie' => $validated['numero_serie'],
                 'cantidad' => max(1, (int) ($validated['cantidad'] ?? 1)),
@@ -96,13 +98,15 @@ class ConsumoController extends Controller
 
         if (count($consumosCreados) === 1) {
             $consumo = $consumosCreados[0];
-            $detalleCant = ($consumo->cantidad > 1) ? "({$consumo->cantidad} unidades)" : "";
+            $detalleCant = ($consumo->cantidad > 1) ? "({$consumo->cantidad} unidades)" : '';
+
             return redirect()->route('consumos.show', $consumo)
-                ->with('status', "¡Salida registrada exitosamente! Se generó el comprobante #CNS-" . str_pad($consumo->id_consumo, 4, '0', STR_PAD_LEFT) . " para {$consumo->numero_serie} {$detalleCant}.");
+                ->with('status', '¡Salida registrada exitosamente! Se generó el comprobante #CNS-'.str_pad($consumo->id_consumo, 4, '0', STR_PAD_LEFT)." para {$consumo->numero_serie} {$detalleCant}.");
         }
 
         $totalItems = count($consumosCreados);
-        $totalUnidades = array_sum(array_map(fn($c) => $c->cantidad, $consumosCreados));
+        $totalUnidades = array_sum(array_map(fn ($c) => $c->cantidad, $consumosCreados));
+
         return redirect()->route('consumos.index', ['fecha' => $validated['fecha']])
             ->with('status', "¡Salida de pedido registrada exitosamente! Se procesaron {$totalItems} equipos en la orden ({$totalUnidades} unidades despachadas).");
     }
@@ -112,9 +116,10 @@ class ConsumoController extends Controller
      */
     public function show(Consumo $consumo): View
     {
-        $consumo->load(['producto.categoria', 'producto.almacen', 'usuario.rol']);
+        $consumo->load(['producto.categoria', 'producto.almacen', 'usuario.rol', 'orden']);
+        $tecnicos = $this->tecnicosActivos();
 
-        return view('consumos.show', compact('consumo'));
+        return view('consumos.show', compact('consumo', 'tecnicos'));
     }
 
     /**
@@ -132,8 +137,69 @@ class ConsumoController extends Controller
         }
 
         $orden->load(['usuario', 'consumos.producto.categoria', 'consumos.producto.almacen']);
+        $tecnicos = $this->tecnicosActivos();
+        $consumo = $orden->consumos->first();
 
-        return view('consumos.orden', compact('orden'));
+        return view('consumos.orden', compact('orden', 'tecnicos', 'consumo'));
+    }
+
+    /**
+     * Corrige el técnico asignado a una salida: se cambia en la orden y en todos sus equipos,
+     * y se deja una nota en cada equipo con el cambio realizado.
+     */
+    public function cambiarTecnico(Request $request, Consumo $consumo): RedirectResponse
+    {
+        $validated = $request->validate([
+            'numero_cedula' => ['required', 'string', 'exists:usuarios,numero_cedula'],
+            'motivo_cambio' => ['nullable', 'string', 'max:255'],
+        ], [
+            'numero_cedula.required' => 'Selecciona el técnico correcto.',
+        ]);
+
+        $orden = $consumo->orden;
+        if ($orden?->esFactura()) {
+            return back()->with('error', 'Las salidas con acta de entrega no tienen técnico asignado.');
+        }
+
+        $nuevo = $this->tecnicosActivos()->firstWhere('numero_cedula', $validated['numero_cedula']);
+        if (! $nuevo) {
+            return back()->withErrors(['numero_cedula' => 'El usuario seleccionado no es un técnico activo.']);
+        }
+
+        $anterior = $consumo->usuario;
+        if ($anterior?->numero_cedula === $nuevo->numero_cedula) {
+            return back()->withErrors(['numero_cedula' => 'La salida ya está asignada a ese técnico.']);
+        }
+
+        $consumos = $orden ? $orden->consumos : collect([$consumo]);
+        $texto = 'Técnico cambiado de '.($anterior?->nombre ?? $consumo->numero_cedula).' a '.$nuevo->nombre
+            .' por '.$request->user()->nombre.'.'
+            .(filled($validated['motivo_cambio'] ?? null) ? ' Motivo: '.trim($validated['motivo_cambio']) : '');
+
+        DB::transaction(function () use ($orden, $consumos, $nuevo, $texto, $request) {
+            $orden?->update(['numero_cedula' => $nuevo->numero_cedula]);
+
+            foreach ($consumos as $item) {
+                $item->update(['numero_cedula' => $nuevo->numero_cedula]);
+                $item->notas()->create([
+                    'numero_cedula' => $request->user()->numero_cedula,
+                    'texto' => $texto,
+                ]);
+            }
+        });
+
+        return back()->with('success', "La salida ahora está asignada a {$nuevo->nombre}.");
+    }
+
+    /**
+     * @return Collection<int, Usuario>
+     */
+    private function tecnicosActivos()
+    {
+        return Usuario::whereHas('rol', fn ($q) => $q->where('nombre', 'Tecnico'))
+            ->where('estado', true)
+            ->orderBy('nombre')
+            ->get();
     }
 
     /**
@@ -161,7 +227,7 @@ class ConsumoController extends Controller
             $reportes = $consumo->reportes()->get();
             $consumo->reportes()->detach();
             foreach ($reportes as $reporte) {
-                if (!DB::table('reportables')->where('id_reporte', $reporte->id_reporte)->exists()) {
+                if (! DB::table('reportables')->where('id_reporte', $reporte->id_reporte)->exists()) {
                     $reporte->delete();
                 }
             }
@@ -170,12 +236,12 @@ class ConsumoController extends Controller
             $consumo->delete();
 
             // Si la orden queda sin equipos, se elimina
-            if ($orden && !$orden->consumos()->exists()) {
+            if ($orden && ! $orden->consumos()->exists()) {
                 $orden->delete();
             }
         });
 
-        return redirect()->route('consumos.index', ['fecha' => \Carbon\Carbon::parse($consumo->fecha)->toDateString()])
+        return redirect()->route('consumos.index', ['fecha' => Carbon::parse($consumo->fecha)->toDateString()])
             ->with('status', "Consumo anulado. El stock de {$consumo->numero_serie} ha sido restaurado en bodega.");
     }
 }

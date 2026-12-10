@@ -44,10 +44,11 @@
             <tr>
                 <th style="width: 3%;">No.</th>
                 <th style="width: 7.5%;">Fecha</th>
-                <th style="width: 17%;">Descripción</th>
+                <th style="width: 14%;">Descripción</th>
+                <th style="width: 9%;">Serie</th>
                 <th style="width: 4%;">Cant.</th>
-                <th style="width: 12%;">Observaciones</th>
-                <th style="width: 19%;">Notas</th>
+                <th style="width: 11%;">Observaciones</th>
+                <th style="width: 16%;">Notas</th>
                 <th style="width: 10.5%;">Quien recibe</th>
                 <th style="width: 7%;">Firma</th>
                 <th style="width: 10.5%;">Quien entrega</th>
@@ -60,21 +61,22 @@
                     <td class="centro">{{ $fila[0] }}</td>
                     <td class="centro">{{ $fila[1] }}</td>
                     <td>{{ $fila[2] }}</td>
-                    <td class="centro">{{ $fila[3] }}</td>
-                    <td>{{ $fila[4] }}</td>
-                    <td class="notas">{!! nl2br(e($fila[5])) !!}</td>
-                    <td>{{ $fila[6] }}</td>
+                    <td style="word-break: break-all;">{{ $fila[3] }}</td>
+                    <td class="centro">{{ $fila[4] }}</td>
+                    <td>{{ $fila[5] }}</td>
+                    <td class="notas">{!! nl2br(e($fila[6])) !!}</td>
+                    <td>{{ $fila[7] }}</td>
                     <td></td>
-                    <td>{{ $fila[8] }}</td>
+                    <td>{{ $fila[9] }}</td>
                     <td></td>
                 </tr>
             @endforeach
             {{-- Completa la hoja con filas vacías numeradas, como el formato impreso (las filas con notas ocupan más espacio) --}}
-            @php $relleno = max(0, 22 - $filas->count() - (int) ceil($filas->sum(fn ($f) => substr_count($f[5], "\n") + ($f[5] !== '' ? 1 : 0)) / 2)); @endphp
+            @php $relleno = max(0, 22 - $filas->count() - (int) ceil($filas->sum(fn ($f) => substr_count($f[6], "\n") + ($f[6] !== '' ? 1 : 0)) / 2)); @endphp
             @for ($i = $filas->count() + 1; $i <= $filas->count() + $relleno; $i++)
                 <tr>
                     <td class="centro" style="color: #94A3B8;">{{ $i }}</td>
-                    <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+                    <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
                 </tr>
             @endfor
         </tbody>
