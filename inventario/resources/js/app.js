@@ -43,10 +43,10 @@ window.playScannerBeep = (type = 'success') => {
 
 /**
  * Imprime solo un elemento en formato de impresora térmica POS (rollo de 80 mm).
- * Se copia a un iframe aislado con los mismos estilos, sin menú ni encabezados de la página,
- * y la hoja se ajusta al largo del contenido para no desperdiciar papel.
+ * Se copia a un iframe aislado con los mismos estilos, sin menú ni encabezados de la página.
+ * Sin altoPapel, la hoja se ajusta al largo del contenido; con altoPapel (mm) la hoja tiene ese largo fijo.
  */
-window.imprimirPOS = (elemento, { anchoPapel = 80, margen = 3 } = {}) => {
+window.imprimirPOS = (elemento, { anchoPapel = 80, altoPapel = null, margen = 3 } = {}) => {
     if (!elemento) {
         return;
     }
@@ -85,8 +85,8 @@ window.imprimirPOS = (elemento, { anchoPapel = 80, margen = 3 } = {}) => {
                 img.onload = img.onerror = r;
             }))));
 
-            // Largo de la hoja = alto real del ticket (px → mm a 96 dpi)
-            const altoMm = Math.ceil((doc.getElementById('zona-pos').scrollHeight * 25.4) / 96) + 2;
+            // Largo de la hoja: fijo si se indicó, si no el alto real del ticket (px → mm a 96 dpi)
+            const altoMm = altoPapel ?? Math.ceil((doc.getElementById('zona-pos').scrollHeight * 25.4) / 96) + 2;
             const pagina = doc.createElement('style');
             pagina.textContent = `@page { size: ${anchoPapel}mm ${altoMm}mm; margin: 0; }`;
             doc.head.appendChild(pagina);
