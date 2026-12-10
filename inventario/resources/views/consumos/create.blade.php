@@ -203,12 +203,29 @@
                  this.isScanningCamera = true;
                  this.$nextTick(async () => {
                      try {
-                         this.html5QrCode = new window.Html5Qrcode('camera-reader');
+                         const F = window.Html5QrcodeSupportedFormats;
+                         this.html5QrCode = new window.Html5Qrcode('camera-reader', {
+                             verbose: false,
+                             // Solo los formatos que usamos: lee más rápido y con menos errores
+                             formatsToSupport: [F.CODE_128, F.CODE_39, F.EAN_13, F.EAN_8, F.UPC_A, F.QR_CODE],
+                             // Usa el lector nativo del teléfono (Chrome/Android) cuando existe
+                             experimentalFeatures: { useBarCodeDetectorIfSupported: true }
+                         });
                          await this.html5QrCode.start(
                              { facingMode: 'environment' },
                              {
                                  fps: 15,
-                                 qrbox: { width: 280, height: 160 }
+                                 // Recuadro ancho: un código de barras largo debe entrar completo
+                                 qrbox: (ancho, alto) => ({
+                                     width: Math.floor(ancho * 0.92),
+                                     height: Math.floor(Math.min(alto * 0.6, ancho * 0.5))
+                                 }),
+                                 videoConstraints: {
+                                     facingMode: 'environment',
+                                     width: { ideal: 1920 },
+                                     height: { ideal: 1080 },
+                                     focusMode: 'continuous'
+                                 }
                              },
                              (decodedText) => {
                                  this.stopCamera();
