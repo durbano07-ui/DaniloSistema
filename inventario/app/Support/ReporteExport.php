@@ -94,33 +94,34 @@ class ReporteExport
         return $producto->esMetros() ? "{$producto->nombre} (m)" : $producto->nombre;
     }
 
-    public const COLUMNAS_EXISTENCIAS = ['Descripción / Equipo', 'Categoría', 'Marca', 'Modelo', 'Ubicación', 'Stock en Bodega'];
+    public const COLUMNAS_EXISTENCIAS = ['Descripción / Equipo', 'Serie', 'Categoría', 'Marca', 'Modelo', 'Ubicación', 'Stock en Bodega'];
 
     /**
-     * Stock disponible actual agrupado por equipo, categoría, marca, modelo y bodega.
+     * Posición de la columna de stock en las filas de existencias.
+     */
+    public const INDICE_STOCK_EXISTENCIAS = 6;
+
+    /**
+     * Stock disponible actual: una fila por equipo (o lote) con su número de serie.
      *
-     * @return Collection<int, array{0: string, 1: string, 2: string, 3: string, 4: string, 5: int}>
+     * @return Collection<int, array{0: string, 1: string, 2: string, 3: string, 4: string, 5: string, 6: int}>
      */
     public static function existenciasActuales(): Collection
     {
         return Producto::with(['categoria', 'marca', 'modelo', 'almacen'])
             ->where('estado', 'disponible')
             ->get()
-            ->groupBy(fn ($p) => implode('|', [$p->nombre, $p->id_cat, $p->id_marca, $p->id_modelo, $p->id_almacen]))
-            ->map(function ($grupo) {
-                $p = $grupo->first();
-
-                return [
-                    self::nombreConUnidad($p),
-                    $p->categoria?->nombre ?? '—',
-                    $p->marca?->nombre ?? '—',
-                    $p->modelo?->nombre ?? '—',
-                    $p->almacen?->nombre ?? '—',
-                    $grupo->sum(fn ($prod) => ($prod->tipo ?? 'unitario') === 'lote' ? (int) $prod->cantidad_disponible : 1),
-                ];
-            })
-            ->filter(fn ($fila) => $fila[5] > 0)
-            ->sortBy([[4, 'asc'], [0, 'asc']])
+            ->map(fn ($p) => [
+                self::nombreConUnidad($p),
+                $p->numero_serie,
+                $p->categoria?->nombre ?? '—',
+                $p->marca?->nombre ?? '—',
+                $p->modelo?->nombre ?? '—',
+                $p->almacen?->nombre ?? '—',
+                ($p->tipo ?? 'unitario') === 'lote' ? (int) $p->cantidad_disponible : 1,
+            ])
+            ->filter(fn ($fila) => $fila[self::INDICE_STOCK_EXISTENCIAS] > 0)
+            ->sortBy([[5, 'asc'], [0, 'asc'], [1, 'asc']])
             ->values();
     }
 
