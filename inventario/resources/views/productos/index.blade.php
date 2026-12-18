@@ -320,7 +320,6 @@
                                 <th class="py-4 px-6">Categoría</th>
                                 <th class="py-4 px-6">Marca</th>
                                 <th class="py-4 px-6">Modelo</th>
-                                <th class="py-4 px-6">Almacén</th>
                                 <th class="py-4 px-6">Estado</th>
                                 <th class="py-4 px-6 text-right">Acciones</th>
                             </tr>
@@ -384,16 +383,6 @@
                                         @else
                                             <span class="text-xs text-ink-400 italic">Sin modelo</span>
                                         @endif
-                                    </td>
-
-                                    <!-- Almacén -->
-                                    <td class="py-4 px-6 whitespace-nowrap text-ink-600 text-xs font-medium">
-                                        <div class="flex items-center gap-1.5">
-                                            <svg class="w-3.5 h-3.5 text-ink-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-                                            </svg>
-                                            <span>{{ $producto->almacen?->nombre ?? 'Sin almacén' }}</span>
-                                        </div>
                                     </td>
 
                                     <!-- Estado: en bodega / salió, con la última salida y sus notas -->
