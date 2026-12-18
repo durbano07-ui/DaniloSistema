@@ -18,6 +18,7 @@
         table.datos td { border-bottom: 1px solid #E2E8F0; padding: 5px 6px; }
         table.datos tr.total td { background: #F8FAFC; font-weight: bold; border-top: 2px solid #E2E8F0; }
         .derecha { text-align: right; }
+        .serie { font-family: 'DejaVu Sans Mono', monospace; word-break: break-all; }
         .vacio { text-align: center; color: #64748B; padding: 12px; }
     </style>
 </head>
@@ -39,8 +40,9 @@
     <table class="datos">
         <thead>
             <tr>
+                @php $indiceStock = \App\Support\ReporteExport::INDICE_STOCK_EXISTENCIAS; @endphp
                 @foreach (\App\Support\ReporteExport::COLUMNAS_EXISTENCIAS as $i => $columna)
-                    <th class="{{ $i === 5 ? 'derecha' : '' }}">{{ $columna }}</th>
+                    <th class="{{ $i === $indiceStock ? 'derecha' : '' }}">{{ $columna }}</th>
                 @endforeach
             </tr>
         </thead>
@@ -48,15 +50,15 @@
             @forelse ($filas as $fila)
                 <tr>
                     @foreach ($fila as $i => $valor)
-                        <td class="{{ $i === 5 ? 'derecha' : '' }}">{{ $valor }}</td>
+                        <td class="{{ $i === $indiceStock ? 'derecha' : ($i === 1 ? 'serie' : '') }}">{{ $valor }}</td>
                     @endforeach
                 </tr>
             @empty
-                <tr><td colspan="6" class="vacio">No hay equipos en stock.</td></tr>
+                <tr><td colspan="{{ $indiceStock + 1 }}" class="vacio">No hay equipos en stock.</td></tr>
             @endforelse
             <tr class="total">
-                <td colspan="5">Total en stock</td>
-                <td class="derecha">{{ $filas->sum(5) }}</td>
+                <td colspan="{{ $indiceStock }}">Total en stock</td>
+                <td class="derecha">{{ $filas->sum($indiceStock) }}</td>
             </tr>
         </tbody>
     </table>

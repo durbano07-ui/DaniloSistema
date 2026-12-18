@@ -233,7 +233,7 @@ class ReporteController extends Controller
             'nombreArchivo' => 'Existencias-'.now()->format('Y-m-d').'.xlsx',
             'columnas' => ReporteExport::COLUMNAS_EXISTENCIAS,
             'filas' => ReporteExport::existenciasActuales(),
-            'columnaTotal' => 5,
+            'columnaTotal' => ReporteExport::INDICE_STOCK_EXISTENCIAS,
         ]);
     }
 
@@ -254,7 +254,7 @@ class ReporteController extends Controller
         $hoja->setCellValue('A2', 'Reporte de Existencias — '.now()->format('d/m/Y H:i'));
 
         $hoja->fromArray(ReporteExport::COLUMNAS_EXISTENCIAS, null, 'A4');
-        $estilo = $hoja->getStyle('A4:F4');
+        $estilo = $hoja->getStyle('A4:G4');
         $estilo->getFont()->setBold(true)->getColor()->setRGB('FFFFFF');
         $estilo->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('1E293B');
 
@@ -267,10 +267,10 @@ class ReporteController extends Controller
         }
 
         $hoja->setCellValue("A{$fila}", 'Total en stock');
-        $hoja->setCellValue("F{$fila}", $filas->sum(5));
-        $hoja->getStyle("A{$fila}:F{$fila}")->getFont()->setBold(true);
+        $hoja->setCellValue("G{$fila}", $filas->sum(ReporteExport::INDICE_STOCK_EXISTENCIAS));
+        $hoja->getStyle("A{$fila}:G{$fila}")->getFont()->setBold(true);
 
-        foreach (range('A', 'F') as $columna) {
+        foreach (range('A', 'G') as $columna) {
             $hoja->getColumnDimension($columna)->setAutoSize(true);
         }
 
