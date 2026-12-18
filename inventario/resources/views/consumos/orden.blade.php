@@ -63,6 +63,15 @@
                 </svg>
                 <span>Imprimir Comprobante</span>
             </button>
+            @if (! $orden->esFactura() && auth()->user()->can('gestionar-inventario'))
+                <a href="{{ route('consumos.orden.editar', $orden) }}"
+                   class="mt-2 w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl border border-ink-200 bg-white text-ink-700 hover:text-ink-950 hover:bg-ink-50 text-xs font-bold transition-all">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                    </svg>
+                    <span>Editar salida</span>
+                </a>
+            @endif
         </div>
 
         @include('consumos._cambiar-tecnico', ['consumo' => $consumo])
