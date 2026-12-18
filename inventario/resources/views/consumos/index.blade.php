@@ -394,6 +394,18 @@
                             {{ $orden->consumos_count }} {{ $orden->consumos_count === 1 ? 'equipo' : 'equipos' }}
                             &middot; {{ $orden->resumenCantidades() }}
                         </span>
+                        <div class="flex items-center gap-2">
+                        @can('gestionar-inventario')
+                            @unless ($orden->esFactura())
+                                <a href="{{ route('consumos.orden.editar', $orden) }}"
+                                   class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-ink-200 bg-white text-ink-700 hover:text-ink-950 hover:bg-ink-100 text-xs font-bold transition-all">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                    </svg>
+                                    <span>Editar</span>
+                                </a>
+                            @endunless
+                        @endcan
                         <a href="{{ $orden->esFactura() ? route('consumos.acta', $orden) : route('consumos.orden', $orden) }}"
                            class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-sm transition-all">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -401,6 +413,7 @@
                             </svg>
                             <span>{{ $orden->esFactura() ? 'Ver acta de entrega' : 'Ver comprobante' }}</span>
                         </a>
+                        </div>
                     </div>
                 </div>
             </div>

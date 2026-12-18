@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class ConsumoController extends Controller
@@ -189,6 +190,128 @@ class ConsumoController extends Controller
         });
 
         return back()->with('success', "La salida ahora está asignada a {$nuevo->nombre}.");
+    }
+
+    /**
+     * Formulario para corregir los datos de una salida: fecha, técnico, motivo y cantidades de los lotes.
+     */
+    public function editarOrden(OrdenSalida $orden): View|RedirectResponse
+    {
+        if ($orden->esFactura()) {
+            return redirect()->route('consumos.acta', $orden)
+                ->with('error', 'Las salidas con acta de entrega no se editan desde aquí.');
+        }
+
+        $orden->load(['usuario', 'consumos.producto']);
+        $tecnicos = $this->tecnicosActivos();
+
+        return view('consumos.editar-orden', compact('orden', 'tecnicos'));
+    }
+
+    /**
+     * Guarda la corrección de una salida. Ajusta el stock de los lotes cuya cantidad cambió
+     * y deja en cada equipo una nota con lo que se modificó.
+     */
+    public function actualizarOrden(Request $request, OrdenSalida $orden): RedirectResponse
+    {
+        if ($orden->esFactura()) {
+            abort(404);
+        }
+
+        $validated = $request->validate([
+            'fecha' => ['required', 'date'],
+            'motivo' => ['required', 'string', 'max:255'],
+            'numero_cedula' => ['required', 'string', 'exists:usuarios,numero_cedula'],
+            'cantidades' => ['nullable', 'array'],
+            'cantidades.*' => ['required', 'integer', 'min:1'],
+        ], [
+            'motivo.required' => 'Escribe el motivo, la orden de trabajo o el cliente destino.',
+            'numero_cedula.required' => 'Selecciona el técnico que recibe los equipos.',
+            'cantidades.*.min' => 'La cantidad debe ser al menos 1. Para quitar un equipo, anúlalo desde el detalle de la salida.',
+        ]);
+
+        $nuevoTecnico = $this->tecnicosActivos()->firstWhere('numero_cedula', $validated['numero_cedula']);
+        if (! $nuevoTecnico) {
+            return back()->withErrors(['numero_cedula' => 'El usuario seleccionado no es un técnico activo.'])->withInput();
+        }
+
+        $orden->load(['usuario', 'consumos.producto']);
+        $editor = $request->user();
+        $fechaNueva = Carbon::parse($validated['fecha'])->toDateString();
+        $motivoNuevo = trim($validated['motivo']);
+
+        // Cambios generales de la orden (aplican a todos sus equipos)
+        $cambiosGenerales = [];
+        if (Carbon::parse($orden->fecha)->toDateString() !== $fechaNueva) {
+            $cambiosGenerales[] = 'fecha '.Carbon::parse($orden->fecha)->format('d/m/Y').' → '.Carbon::parse($fechaNueva)->format('d/m/Y');
+        }
+        if (trim((string) $orden->motivo) !== $motivoNuevo) {
+            $cambiosGenerales[] = "motivo «{$orden->motivo}» → «{$motivoNuevo}»";
+        }
+        if ($orden->numero_cedula !== $nuevoTecnico->numero_cedula) {
+            $cambiosGenerales[] = 'técnico '.($orden->usuario?->nombre ?? $orden->numero_cedula).' → '.$nuevoTecnico->nombre;
+        }
+
+        $cambiosCantidad = 0;
+
+        DB::transaction(function () use ($orden, $validated, $fechaNueva, $motivoNuevo, $nuevoTecnico, $cambiosGenerales, $editor, &$cambiosCantidad) {
+            $orden->update([
+                'fecha' => $fechaNueva,
+                'motivo' => $motivoNuevo,
+                'numero_cedula' => $nuevoTecnico->numero_cedula,
+            ]);
+
+            foreach ($orden->consumos as $consumo) {
+                $cambios = $cambiosGenerales;
+                $datos = [
+                    'fecha' => $fechaNueva,
+                    'motivo' => $motivoNuevo,
+                    'numero_cedula' => $nuevoTecnico->numero_cedula,
+                ];
+
+                $producto = $consumo->producto
+                    ? Producto::whereKey($consumo->producto->numero_serie)->lockForUpdate()->first()
+                    : null;
+                $nuevaCantidad = $validated['cantidades'][$consumo->id_consumo] ?? null;
+
+                // Solo los lotes tienen cantidad editable; el stock se ajusta con la diferencia
+                if ($producto?->tipo === 'lote' && $nuevaCantidad !== null && (int) $nuevaCantidad !== (int) $consumo->cantidad) {
+                    $diferencia = (int) $nuevaCantidad - (int) $consumo->cantidad;
+
+                    if ($diferencia > (int) $producto->cantidad_disponible) {
+                        throw ValidationException::withMessages([
+                            "cantidades.{$consumo->id_consumo}" => "Del lote {$producto->nombre} solo quedan {$producto->cantidad_disponible} disponibles en bodega (máximo ".((int) $consumo->cantidad + (int) $producto->cantidad_disponible).' en esta salida).',
+                        ]);
+                    }
+
+                    $disponible = (int) $producto->cantidad_disponible - $diferencia;
+                    $producto->update([
+                        'cantidad_disponible' => $disponible,
+                        'estado' => $disponible > 0 ? 'disponible' : 'consumido',
+                    ]);
+
+                    $unidad = $producto->esMetros() ? ' m' : '';
+                    $cambios[] = "cantidad {$consumo->cantidad}{$unidad} → {$nuevaCantidad}{$unidad}";
+                    $datos['cantidad'] = (int) $nuevaCantidad;
+                    $cambiosCantidad++;
+                }
+
+                $consumo->update($datos);
+
+                if ($cambios !== []) {
+                    $consumo->notas()->create([
+                        'numero_cedula' => $editor->numero_cedula,
+                        'texto' => 'Salida editada por '.$editor->nombre.': '.implode('; ', $cambios).'.',
+                    ]);
+                }
+            }
+        });
+
+        if ($cambiosGenerales === [] && $cambiosCantidad === 0) {
+            return redirect()->route('consumos.orden', $orden)->with('success', 'No había cambios que guardar.');
+        }
+
+        return redirect()->route('consumos.orden', $orden)->with('success', 'Salida actualizada. Los cambios quedaron registrados en las notas de cada equipo.');
     }
 
     /**
