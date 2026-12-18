@@ -4,6 +4,7 @@
     $iconos = [
         'panel' => 'M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z',
         'inventario' => 'M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4',
+        'existencias' => 'M3 3v18h18M7 16v-4m4 4V8m4 8v-6m4 6V5',
         'salidas' => 'M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1',
         'categorias' => 'M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z',
         'almacen' => 'M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4',
@@ -35,6 +36,7 @@
             <p class="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-ink-400">Operación</p>
             <div class="space-y-0.5">
                 <x-sidebar-link :href="route('productos.index')" :active="request()->routeIs('productos.*')" :icon="$iconos['inventario']">Inventario</x-sidebar-link>
+                <x-sidebar-link :href="route('existencias.index')" :active="request()->routeIs('existencias.*')" :icon="$iconos['existencias']">Existencias</x-sidebar-link>
                 <x-sidebar-link :href="route('consumos.index')" :active="request()->routeIs('consumos.*')" :icon="$iconos['salidas']">Salida de Equipos</x-sidebar-link>
                 <x-sidebar-link :href="route('categorias.index')" :active="request()->routeIs('categorias.*')" :icon="$iconos['categorias']">Categorías</x-sidebar-link>
                 <x-sidebar-link :href="route('almacenes.index')" :active="request()->routeIs('almacenes.*')" :icon="$iconos['almacen']">Almacén</x-sidebar-link>
@@ -63,6 +65,7 @@
                 <p class="px-3 mt-6 mb-2 text-[11px] font-semibold uppercase tracking-wider text-ink-400">Operación</p>
                 <div class="space-y-0.5">
                     <x-sidebar-link :href="route('productos.index')" :active="request()->routeIs('productos.*')" :icon="$iconos['inventario']">Inventario</x-sidebar-link>
+                    <x-sidebar-link :href="route('existencias.index')" :active="request()->routeIs('existencias.*')" :icon="$iconos['existencias']">Existencias</x-sidebar-link>
                     <x-sidebar-link :href="route('consumos.index')" :active="request()->routeIs('consumos.*')" :icon="$iconos['salidas']">Salida de Equipos</x-sidebar-link>
                     <x-sidebar-link :href="route('categorias.index')" :active="request()->routeIs('categorias.*')" :icon="$iconos['categorias']">Categorías</x-sidebar-link>
                     <x-sidebar-link :href="route('proveedores.index')" :active="request()->routeIs('proveedores.*')" :icon="$iconos['proveedores']">Proveedores</x-sidebar-link>

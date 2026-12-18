@@ -18,6 +18,8 @@
         table.datos td { border-bottom: 1px solid #E2E8F0; padding: 5px 6px; }
         table.datos tr.total td { background: #F8FAFC; font-weight: bold; border-top: 2px solid #E2E8F0; }
         .derecha { text-align: right; }
+        .centro { text-align: center; }
+        .total-categoria { text-align: center; vertical-align: middle; font-weight: bold; font-size: 11px; background: #EEF2FF; }
         .serie { font-family: 'DejaVu Sans Mono', monospace; word-break: break-all; }
         .vacio { text-align: center; color: #64748B; padding: 12px; }
     </style>
@@ -40,25 +42,38 @@
     <table class="datos">
         <thead>
             <tr>
-                @php $indiceStock = \App\Support\ReporteExport::INDICE_STOCK_EXISTENCIAS; @endphp
+                @php
+                    $indiceStock = \App\Support\ReporteExport::INDICE_STOCK_EXISTENCIAS;
+                    $indiceTotal = \App\Support\ReporteExport::INDICE_TOTAL_CATEGORIA;
+                    $spans = \App\Support\ReporteExport::filasPorCategoria($filas);
+                    $totalColumnas = count(\App\Support\ReporteExport::COLUMNAS_EXISTENCIAS);
+                @endphp
                 @foreach (\App\Support\ReporteExport::COLUMNAS_EXISTENCIAS as $i => $columna)
-                    <th class="{{ $i === $indiceStock ? 'derecha' : '' }}">{{ $columna }}</th>
+                    <th class="{{ $i === $indiceStock ? 'derecha' : ($i === $indiceTotal ? 'centro' : '') }}">{{ $columna }}</th>
                 @endforeach
             </tr>
         </thead>
         <tbody>
-            @forelse ($filas as $fila)
+            @forelse ($filas->values() as $n => $fila)
                 <tr>
                     @foreach ($fila as $i => $valor)
+                        @if ($i === $indiceTotal)
+                            {{-- Total por categoría: una celda que abarca todas las filas del grupo --}}
+                            @if (isset($spans[$n]))
+                                <td rowspan="{{ $spans[$n] }}" class="total-categoria">{{ $valor }}</td>
+                            @endif
+                            @continue
+                        @endif
                         <td class="{{ $i === $indiceStock ? 'derecha' : ($i === 1 ? 'serie' : '') }}">{{ $valor }}</td>
                     @endforeach
                 </tr>
             @empty
-                <tr><td colspan="{{ $indiceStock + 1 }}" class="vacio">No hay equipos en stock.</td></tr>
+                <tr><td colspan="{{ $totalColumnas }}" class="vacio">No hay equipos en stock.</td></tr>
             @endforelse
             <tr class="total">
                 <td colspan="{{ $indiceStock }}">Total en stock</td>
                 <td class="derecha">{{ $filas->sum($indiceStock) }}</td>
+                <td></td>
             </tr>
         </tbody>
     </table>

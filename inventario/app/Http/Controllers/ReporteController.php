@@ -232,8 +232,9 @@ class ReporteController extends Controller
             'descarga' => route('reportes.existencias.excel.descargar'),
             'nombreArchivo' => 'Existencias-'.now()->format('Y-m-d').'.xlsx',
             'columnas' => ReporteExport::COLUMNAS_EXISTENCIAS,
-            'filas' => ReporteExport::existenciasActuales(),
+            'filas' => $filas = ReporteExport::existenciasActuales(),
             'columnaTotal' => ReporteExport::INDICE_STOCK_EXISTENCIAS,
+            'combinadas' => [ReporteExport::INDICE_TOTAL_CATEGORIA => ReporteExport::filasPorCategoria($filas)],
         ]);
     }
 
@@ -254,7 +255,7 @@ class ReporteController extends Controller
         $hoja->setCellValue('A2', 'Reporte de Existencias — '.now()->format('d/m/Y H:i'));
 
         $hoja->fromArray(ReporteExport::COLUMNAS_EXISTENCIAS, null, 'A4');
-        $estilo = $hoja->getStyle('A4:G4');
+        $estilo = $hoja->getStyle('A4:H4');
         $estilo->getFont()->setBold(true)->getColor()->setRGB('FFFFFF');
         $estilo->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('1E293B');
 
@@ -268,9 +269,26 @@ class ReporteController extends Controller
 
         $hoja->setCellValue("A{$fila}", 'Total en stock');
         $hoja->setCellValue("G{$fila}", $filas->sum(ReporteExport::INDICE_STOCK_EXISTENCIAS));
-        $hoja->getStyle("A{$fila}:G{$fila}")->getFont()->setBold(true);
+        $hoja->getStyle("A{$fila}:H{$fila}")->getFont()->setBold(true);
 
-        foreach (range('A', 'G') as $columna) {
+        // Total por categoría: una celda combinada a lo alto de las filas de cada categoría
+        foreach (ReporteExport::filasPorCategoria($filas) as $indice => $cantidad) {
+            $desde = 5 + $indice;
+            $hasta = $desde + $cantidad - 1;
+            if ($cantidad > 1) {
+                $hoja->mergeCells("H{$desde}:H{$hasta}");
+            }
+            $hoja->getStyle("H{$desde}:H{$hasta}")->getAlignment()
+                ->setVertical(Alignment::VERTICAL_CENTER)
+                ->setHorizontal(Alignment::HORIZONTAL_CENTER);
+            $hoja->getStyle("H{$desde}")->getFont()->setBold(true);
+        }
+        if ($fila > 5) {
+            $hoja->getStyle('A4:H'.($fila - 1))->getBorders()->getAllBorders()
+                ->setBorderStyle(Border::BORDER_THIN);
+        }
+
+        foreach (range('A', 'H') as $columna) {
             $hoja->getColumnDimension($columna)->setAutoSize(true);
         }
 
