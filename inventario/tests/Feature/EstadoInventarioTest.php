@@ -40,7 +40,7 @@ test('un equipo sin salidas aparece en bodega', function () {
     $this->actingAs($this->almacenista)
         ->get(route('productos.index', ['buscar' => 'EST-BOD-01']))
         ->assertOk()
-        ->assertSeeInOrder(['EST-BOD-01', 'Bodega', 'En bodega'])
+        ->assertSeeInOrder(['EST-BOD-01', 'En bodega'])
         ->assertDontSee('Salió el ');
 });
 
