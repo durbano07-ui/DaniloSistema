@@ -5,6 +5,8 @@ namespace App\Models;
 use App\Observers\ProductoObserver;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[ObservedBy(ProductoObserver::class)]
 class Producto extends Model
@@ -26,6 +28,38 @@ class Producto extends Model
     public function esMetros(): bool
     {
         return $this->tipo === 'lote' && $this->unidad === 'metros';
+    }
+
+    /**
+     * Estado de ubicación para el inventario: si sigue en bodega, si salió o si está fuera de servicio.
+     *
+     * @return array{clave: string, etiqueta: string}
+     */
+    public function estadoUbicacion(): array
+    {
+        if ($this->estado === 'averiado') {
+            return ['clave' => 'averiado', 'etiqueta' => 'Averiado'];
+        }
+
+        if ($this->estado === 'en_reparacion') {
+            return ['clave' => 'reparacion', 'etiqueta' => 'En reparación'];
+        }
+
+        if ($this->tipo === 'lote') {
+            if ($this->estado === 'consumido' || (int) $this->cantidad_disponible <= 0) {
+                return ['clave' => 'salio', 'etiqueta' => 'Salió todo el lote'];
+            }
+
+            if ((int) $this->cantidad_disponible < (int) $this->cantidad) {
+                return ['clave' => 'parcial', 'etiqueta' => 'En bodega (salida parcial)'];
+            }
+
+            return ['clave' => 'bodega', 'etiqueta' => 'En bodega'];
+        }
+
+        return $this->estado === 'consumido'
+            ? ['clave' => 'salio', 'etiqueta' => 'Salió de bodega']
+            : ['clave' => 'bodega', 'etiqueta' => 'En bodega'];
     }
 
     /**
@@ -73,6 +107,23 @@ class Producto extends Model
     public function consumos()
     {
         return $this->hasMany(Consumo::class, 'numero_serie', 'numero_serie');
+    }
+
+    /**
+     * Última salida registrada del producto.
+     */
+    public function ultimoConsumo(): HasOne
+    {
+        return $this->hasOne(Consumo::class, 'numero_serie', 'numero_serie')->latestOfMany('id_consumo');
+    }
+
+    /**
+     * Notas de seguimiento de todas las salidas del producto.
+     */
+    public function notas(): HasManyThrough
+    {
+        return $this->hasManyThrough(NotaConsumo::class, Consumo::class, 'numero_serie', 'id_consumo', 'numero_serie', 'id_consumo')
+            ->latest('notas_consumo.id_nota');
     }
 
     /**

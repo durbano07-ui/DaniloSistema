@@ -25,7 +25,7 @@ class ProductoController extends Controller
      */
     public function index(Request $request): View
     {
-        $query = Producto::with(['categoria', 'marca', 'modelo', 'almacen', 'proveedor', 'usuario']);
+        $query = Producto::with(['categoria', 'marca', 'modelo', 'almacen', 'proveedor', 'usuario', 'ultimoConsumo.usuario', 'notas.usuario']);
 
         if ($request->filled('buscar')) {
             $buscar = trim($request->buscar);
