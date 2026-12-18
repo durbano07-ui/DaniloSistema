@@ -209,7 +209,19 @@
                     </div>
                 </div>
 
-                @if(request('buscar') || request('categoria'))
+                <!-- Filtro por Estado -->
+                <select name="estado"
+                        onchange="this.form.submit()"
+                        aria-label="Filtrar por estado"
+                        class="rounded-xl bg-white border border-brand-200 text-xs font-semibold py-2 pl-3 pr-8 shadow-xs focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 cursor-pointer {{ request('estado') ? 'text-brand-600 bg-brand-50' : 'text-ink-900' }}">
+                    <option value="">Todos los estados</option>
+                    <option value="disponible" @selected(request('estado') === 'disponible')>En bodega</option>
+                    <option value="consumido" @selected(request('estado') === 'consumido')>Salió de bodega</option>
+                    <option value="averiado" @selected(request('estado') === 'averiado')>Averiado</option>
+                    <option value="en_reparacion" @selected(request('estado') === 'en_reparacion')>En reparación</option>
+                </select>
+
+                @if(request('buscar') || request('categoria') || request('estado'))
                     <a href="{{ route('productos.index') }}" class="text-xs text-brand-600 font-semibold hover:underline flex items-center gap-1">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -309,6 +321,7 @@
                                 <th class="py-4 px-6">Marca</th>
                                 <th class="py-4 px-6">Modelo</th>
                                 <th class="py-4 px-6">Almacén</th>
+                                <th class="py-4 px-6">Estado</th>
                                 <th class="py-4 px-6 text-right">Acciones</th>
                             </tr>
                         </thead>
@@ -380,6 +393,100 @@
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
                                             </svg>
                                             <span>{{ $producto->almacen?->nombre ?? 'Sin almacén' }}</span>
+                                        </div>
+                                    </td>
+
+                                    <!-- Estado: en bodega / salió, con la última salida y sus notas -->
+                                    @php
+                                        $ubicacion = $producto->estadoUbicacion();
+                                        $ultimo = $producto->ultimoConsumo;
+                                        $estilosEstado = [
+                                            'bodega' => 'bg-emerald-50 text-emerald-800 border-emerald-200',
+                                            'parcial' => 'bg-amber-50 text-amber-800 border-amber-200',
+                                            'salio' => 'bg-ink-100 text-ink-700 border-ink-300',
+                                            'averiado' => 'bg-rose-50 text-rose-700 border-rose-200',
+                                            'reparacion' => 'bg-amber-50 text-amber-800 border-amber-200',
+                                        ];
+                                    @endphp
+                                    <td class="py-4 px-6 text-xs align-top"
+                                        x-data="{
+                                            abierto: false,
+                                            notas: @js($producto->notas->map(fn ($n) => \App\Http\Controllers\NotaConsumoController::formato($n))->values()),
+                                            texto: '',
+                                            guardando: false,
+                                            error: '',
+                                            async guardar() {
+                                                if (!this.texto.trim() || this.guardando) return;
+                                                this.guardando = true;
+                                                this.error = '';
+                                                try {
+                                                    const respuesta = await fetch(@js($ultimo ? route('consumos.notas.store', $ultimo) : ''), {
+                                                        method: 'POST',
+                                                        headers: {
+                                                            'Content-Type': 'application/json',
+                                                            'Accept': 'application/json',
+                                                            'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content
+                                                        },
+                                                        body: JSON.stringify({ texto: this.texto })
+                                                    });
+                                                    const datos = await respuesta.json();
+                                                    if (!respuesta.ok) throw new Error(datos.message || 'No se pudo guardar la nota.');
+                                                    this.notas.unshift(datos);
+                                                    this.texto = '';
+                                                } catch (e) {
+                                                    this.error = e.message;
+                                                } finally {
+                                                    this.guardando = false;
+                                                }
+                                            }
+                                        }">
+                                        <div class="max-w-[15rem] space-y-1 whitespace-normal text-left">
+                                            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[11px] font-semibold whitespace-nowrap {{ $estilosEstado[$ubicacion['clave']] }}">
+                                                <span class="w-1.5 h-1.5 rounded-full bg-current"></span>
+                                                {{ $ubicacion['etiqueta'] }}
+                                            </span>
+                                            @if ($ultimo && in_array($ubicacion['clave'], ['salio', 'parcial']))
+                                                <p class="text-[11px] text-ink-500 leading-snug">
+                                                    {{ $ubicacion['clave'] === 'parcial' ? 'Última salida' : 'Salió' }} el {{ \Carbon\Carbon::parse($ultimo->fecha)->format('d/m/Y') }}
+                                                    · {{ $ultimo->usuario?->nombre ?? $ultimo->numero_cedula }}
+                                                    @if ($ultimo->id_orden)
+                                                        · <a href="{{ route('consumos.orden', $ultimo->id_orden) }}" class="font-semibold text-brand-600 hover:underline">ORD-{{ str_pad($ultimo->id_orden, 4, '0', STR_PAD_LEFT) }}</a>
+                                                    @endif
+                                                </p>
+                                            @endif
+
+                                            @if ($ultimo)
+                                                <button type="button" @click="abierto = !abierto"
+                                                        class="inline-flex items-center gap-1 text-[11px] font-semibold text-ink-500 hover:text-brand-600 cursor-pointer">
+                                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 8h10M7 12h6m-6 8l-4-4V6a2 2 0 012-2h14a2 2 0 012 2v10a2 2 0 01-2 2H11l-4 4z" />
+                                                    </svg>
+                                                    <span x-text="notas.length ? `Notas (${notas.length})` : 'Agregar nota'"></span>
+                                                </button>
+
+                                                <div x-show="abierto" x-cloak x-transition class="pt-1 space-y-2">
+                                                    <ul x-show="notas.length" class="space-y-1.5 max-h-48 overflow-y-auto">
+                                                        <template x-for="nota in notas" :key="nota.id">
+                                                            <li class="p-2 rounded-lg bg-ink-50 border border-ink-200">
+                                                                <p class="text-[11px] text-ink-900 whitespace-pre-line break-words" x-text="nota.texto"></p>
+                                                                <p class="text-[10px] text-ink-400 mt-0.5" x-text="`${nota.autor} · ${nota.fecha}`"></p>
+                                                            </li>
+                                                        </template>
+                                                    </ul>
+                                                    <div class="flex items-start gap-1.5">
+                                                        <textarea x-model="texto" rows="2" maxlength="1000"
+                                                                  @keydown.enter.prevent.exact="guardar()"
+                                                                  placeholder="Escribe qué pasó con el equipo..."
+                                                                  class="flex-1 min-w-0 rounded-lg bg-white border border-ink-200 px-2 py-1 text-[11px] text-ink-900 placeholder-ink-400 focus:border-brand-600 focus:ring-2 focus:ring-brand-600/20"></textarea>
+                                                        <button type="button" @click="guardar()" :disabled="guardando || !texto.trim()"
+                                                                class="px-2.5 py-1 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-bold disabled:opacity-50 cursor-pointer">
+                                                            <span x-text="guardando ? '...' : 'Guardar'"></span>
+                                                        </button>
+                                                    </div>
+                                                    <p class="text-[10px] text-ink-400">La nota se guarda en la última salida del equipo.</p>
+                                                    <p x-show="error" x-text="error" class="text-[11px] text-rose-600"></p>
+                                                </div>
+                                            @endif
                                         </div>
                                     </td>
 
