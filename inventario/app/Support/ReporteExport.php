@@ -94,7 +94,7 @@ class ReporteExport
         return $producto->esMetros() ? "{$producto->nombre} (m)" : $producto->nombre;
     }
 
-    public const COLUMNAS_EXISTENCIAS = ['Descripción / Equipo', 'Serie', 'Categoría', 'Marca', 'Modelo', 'Ubicación', 'Stock en Bodega'];
+    public const COLUMNAS_EXISTENCIAS = ['Descripción / Equipo', 'Serie', 'Categoría', 'Marca', 'Modelo', 'Ubicación', 'Stock en Bodega', 'Total por Categoría'];
 
     /**
      * Posición de la columna de stock en las filas de existencias.
@@ -102,16 +102,29 @@ class ReporteExport
     public const INDICE_STOCK_EXISTENCIAS = 6;
 
     /**
-     * Stock disponible actual: una fila por equipo (o lote) con su número de serie.
+     * Posición de la columna con el total de cada categoría (solo en la primera fila del grupo).
+     */
+    public const INDICE_TOTAL_CATEGORIA = 7;
+
+    /**
+     * Stock disponible actual: una fila por equipo (o lote) con su número de serie, agrupadas por
+     * categoría. La primera fila de cada categoría lleva el total del grupo; las demás llevan null.
      *
-     * @return Collection<int, array{0: string, 1: string, 2: string, 3: string, 4: string, 5: string, 6: int}>
+     * @return Collection<int, array{0: string, 1: string, 2: string, 3: string, 4: string, 5: string, 6: int, 7: int|string|null}>
      */
     public static function existenciasActuales(): Collection
     {
         return Producto::with(['categoria', 'marca', 'modelo', 'almacen'])
             ->where('estado', 'disponible')
             ->get()
-            ->map(fn ($p) => [
+            ->filter(fn (Producto $p) => ($p->tipo ?? 'unitario') !== 'lote' || (int) $p->cantidad_disponible > 0)
+            ->sortBy([
+                fn ($a, $b) => strcasecmp($a->categoria?->nombre ?? '', $b->categoria?->nombre ?? ''),
+                fn ($a, $b) => strcasecmp($a->nombre, $b->nombre),
+                fn ($a, $b) => strcmp($a->numero_serie, $b->numero_serie),
+            ])
+            ->groupBy(fn (Producto $p) => $p->id_cat ?? 0)
+            ->flatMap(fn (Collection $grupo) => $grupo->values()->map(fn (Producto $p, int $i) => [
                 self::nombreConUnidad($p),
                 $p->numero_serie,
                 $p->categoria?->nombre ?? '—',
@@ -119,10 +132,51 @@ class ReporteExport
                 $p->modelo?->nombre ?? '—',
                 $p->almacen?->nombre ?? '—',
                 ($p->tipo ?? 'unitario') === 'lote' ? (int) $p->cantidad_disponible : 1,
-            ])
-            ->filter(fn ($fila) => $fila[self::INDICE_STOCK_EXISTENCIAS] > 0)
-            ->sortBy([[5, 'asc'], [0, 'asc'], [1, 'asc']])
+                $i === 0 ? self::totalCategoria($grupo) : null,
+            ]))
             ->values();
+    }
+
+    /**
+     * Total en bodega de una categoría. Si mezcla unidades y metros, se muestran por separado.
+     *
+     * @param  Collection<int, Producto>  $productos
+     */
+    public static function totalCategoria(Collection $productos): int|string
+    {
+        [$enMetros, $enUnidades] = $productos->partition(fn (Producto $p) => $p->esMetros());
+        $unidades = (int) $enUnidades->sum(fn (Producto $p) => $p->tipo === 'lote' ? (int) $p->cantidad_disponible : 1);
+        $metros = (int) $enMetros->sum('cantidad_disponible');
+
+        if ($metros === 0) {
+            return $unidades;
+        }
+
+        return $unidades === 0 ? "{$metros} m" : "{$unidades} + {$metros} m";
+    }
+
+    /**
+     * Cuántas filas abarca el total de cada categoría: [índice de fila => filas del grupo].
+     *
+     * @param  Collection<int, array>  $filas
+     * @return array<int, int>
+     */
+    public static function filasPorCategoria(Collection $filas): array
+    {
+        $spans = [];
+        $inicio = null;
+
+        foreach ($filas->values() as $i => $fila) {
+            if ($fila[self::INDICE_TOTAL_CATEGORIA] !== null) {
+                $inicio = $i;
+                $spans[$i] = 0;
+            }
+            if ($inicio !== null) {
+                $spans[$inicio]++;
+            }
+        }
+
+        return $spans;
     }
 
     /**

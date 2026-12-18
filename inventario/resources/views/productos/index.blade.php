@@ -317,8 +317,6 @@
                                 </th>
                                 <th class="py-4 px-6">Serie / Código de Barras</th>
                                 <th class="py-4 px-6">Producto</th>
-                                <th class="py-4 px-6">Categoría</th>
-                                <th class="py-4 px-6">Marca</th>
                                 <th class="py-4 px-6">Modelo</th>
                                 <th class="py-4 px-6">Estado</th>
                                 <th class="py-4 px-6 text-right">Acciones</th>
@@ -355,23 +353,6 @@
                                         @endif
                                         </div>
                                         </div>
-                                    </td>
-
-                                    <td class="py-4 px-6 whitespace-nowrap">
-                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-ink-50 text-ink-600 border border-ink-200">
-                                            {{ $producto->categoria?->nombre ?? 'Sin cat' }}
-                                        </span>
-                                    </td>
-
-                                    <!-- Marca -->
-                                    <td class="py-4 px-6 whitespace-nowrap">
-                                        @if($producto->marca)
-                                            <span class="inline-flex items-center px-2.5 py-1 rounded-xl bg-ink-50 text-ink-900 border border-ink-200 text-xs font-semibold">
-                                                {{ $producto->marca->nombre }}
-                                            </span>
-                                        @else
-                                            <span class="text-xs text-ink-400 italic">Sin marca</span>
-                                        @endif
                                     </td>
 
                                     <!-- Modelo -->

@@ -80,3 +80,77 @@ test('el pdf de existencias se genera con la columna Serie', function () {
         ->assertOk()
         ->assertHeader('Content-Type', 'application/pdf');
 });
+
+test('las filas se agrupan por categoría y la primera lleva el total del grupo', function () {
+    $categoria = Categoria::create(['nombre' => 'AAA Total de prueba']);
+    $base = [
+        'nombre' => 'Equipo total', 'tipo' => 'unitario', 'cantidad' => 1, 'cantidad_disponible' => 1,
+        'precio' => 0, 'estado' => 'disponible', 'condicion' => 'nuevo', 'id_cat' => $categoria->id_cat,
+        'id_almacen' => Almacen::firstOrFail()->id_almacen, 'id_proveedor' => Proveedor::firstOrFail()->id_prov,
+        'numero_cedula' => '0500000002',
+    ];
+    Producto::create($base + ['numero_serie' => 'TOT-001']);
+    Producto::create($base + ['numero_serie' => 'TOT-002']);
+    Producto::create(['numero_serie' => 'TOT-LOTE', 'tipo' => 'lote', 'cantidad' => 10, 'cantidad_disponible' => 5] + $base);
+
+    $filas = ReporteExport::existenciasActuales();
+    $grupo = $filas->filter(fn ($f) => $f[2] === 'AAA Total de prueba')->values();
+    $spans = ReporteExport::filasPorCategoria($filas);
+    $primera = $filas->search(fn ($f) => $f[2] === 'AAA Total de prueba');
+
+    expect(ReporteExport::COLUMNAS_EXISTENCIAS[ReporteExport::INDICE_TOTAL_CATEGORIA])->toBe('Total por Categoría')
+        ->and($grupo)->toHaveCount(3)
+        ->and($grupo[0][ReporteExport::INDICE_TOTAL_CATEGORIA])->toBe(7)
+        ->and($grupo[1][ReporteExport::INDICE_TOTAL_CATEGORIA])->toBeNull()
+        ->and($grupo[2][ReporteExport::INDICE_TOTAL_CATEGORIA])->toBeNull()
+        ->and($spans[$primera])->toBe(3);
+});
+
+test('una categoría con unidades y metros muestra ambos en el total', function () {
+    $categoria = Categoria::create(['nombre' => 'AAA Mixta']);
+    $base = [
+        'nombre' => 'Mixto', 'tipo' => 'unitario', 'cantidad' => 1, 'cantidad_disponible' => 1,
+        'precio' => 0, 'estado' => 'disponible', 'condicion' => 'nuevo', 'id_cat' => $categoria->id_cat,
+        'id_almacen' => Almacen::firstOrFail()->id_almacen, 'id_proveedor' => Proveedor::firstOrFail()->id_prov,
+        'numero_cedula' => '0500000002',
+    ];
+    Producto::create($base + ['numero_serie' => 'MIX-001']);
+    Producto::create(['numero_serie' => 'MIX-CABLE', 'tipo' => 'lote', 'unidad' => 'metros', 'cantidad' => 300, 'cantidad_disponible' => 120] + $base);
+
+    $primera = ReporteExport::existenciasActuales()->first(fn ($f) => $f[2] === 'AAA Mixta');
+
+    expect($primera[ReporteExport::INDICE_TOTAL_CATEGORIA])->toBe('1 + 120 m');
+});
+
+test('el excel combina la celda del total de cada categoría', function () {
+    $respuesta = $this->actingAs($this->almacenista)
+        ->get(route('reportes.existencias.excel.descargar'))
+        ->assertOk();
+
+    $archivo = tempnam(sys_get_temp_dir(), 'exi').'.xlsx';
+    file_put_contents($archivo, $respuesta->streamedContent());
+    $hoja = IOFactory::load($archivo)->getActiveSheet();
+    unlink($archivo);
+
+    $filas = ReporteExport::existenciasActuales();
+    $combinadas = collect(ReporteExport::filasPorCategoria($filas))
+        ->filter(fn ($cantidad) => $cantidad > 1)
+        ->map(fn ($cantidad, $indice) => 'H'.(5 + $indice).':H'.(5 + $indice + $cantidad - 1))
+        ->values()
+        ->all();
+
+    expect($hoja->getCell('H4')->getValue())->toBe('Total por Categoría')
+        ->and(array_values($hoja->getMergeCells()))->toEqualCanonicalizing($combinadas);
+});
+
+test('el visor y el pdf muestran el total por categoría', function () {
+    $this->actingAs($this->almacenista)
+        ->get(route('reportes.existencias.excel'))
+        ->assertOk()
+        ->assertSee('Total por Categoría')
+        ->assertSee('rowspan=', false);
+
+    $this->actingAs($this->almacenista)
+        ->get(route('reportes.existencias.pdf.archivo'))
+        ->assertOk();
+});

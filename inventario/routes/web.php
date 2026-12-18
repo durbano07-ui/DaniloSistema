@@ -4,6 +4,7 @@ use App\Http\Controllers\ActaController;
 use App\Http\Controllers\AlmacenController;
 use App\Http\Controllers\CategoriaController;
 use App\Http\Controllers\ConsumoController;
+use App\Http\Controllers\ExistenciaController;
 use App\Http\Controllers\MarcaController;
 use App\Http\Controllers\ModeloController;
 use App\Http\Controllers\NotaConsumoController;
@@ -58,6 +59,7 @@ Route::middleware(['auth', 'can:gestionar-almacen'])->group(function () {
 });
 
 Route::middleware(['auth', 'can:gestionar-inventario'])->group(function () {
+    Route::get('/existencias', [ExistenciaController::class, 'index'])->name('existencias.index');
     Route::get('/consumos/orden/{orden}/editar', [ConsumoController::class, 'editarOrden'])->name('consumos.orden.editar');
     Route::put('/consumos/orden/{orden}', [ConsumoController::class, 'actualizarOrden'])->name('consumos.orden.actualizar');
     Route::patch('/consumos/{consumo}/tecnico', [ConsumoController::class, 'cambiarTecnico'])->name('consumos.cambiar-tecnico');

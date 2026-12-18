@@ -62,6 +62,13 @@
                                 <tr class="hover:bg-brand-50">
                                     <td class="border border-ink-300 bg-ink-100 text-center text-ink-500">{{ $i + 2 }}</td>
                                     @foreach ($fila as $j => $valor)
+                                        @if (isset($combinadas[$j]))
+                                            {{-- Columna combinada: la celda abarca varias filas y las siguientes se omiten --}}
+                                            @if (isset($combinadas[$j][$i]))
+                                                <td rowspan="{{ $combinadas[$j][$i] }}" class="border border-ink-200 px-3 py-1.5 text-ink-950 font-bold font-mono text-center align-middle whitespace-nowrap bg-brand-50/60">{{ $valor }}</td>
+                                            @endif
+                                            @continue
+                                        @endif
                                         <td class="border border-ink-200 px-3 py-1.5 text-ink-900 align-top {{ is_string($valor) && str_contains($valor, "\n") ? 'whitespace-pre-line min-w-64' : 'whitespace-nowrap' }} {{ is_int($valor) ? 'text-right font-mono' : '' }}">{{ $valor }}</td>
                                     @endforeach
                                 </tr>
@@ -76,6 +83,9 @@
                                     <td class="border border-ink-300 bg-ink-100 text-center text-ink-500 font-normal">{{ $filas->count() + 2 }}</td>
                                     <td colspan="{{ $columnaTotal }}" class="border border-ink-200 px-3 py-1.5 text-ink-900">Total en stock</td>
                                     <td class="border border-ink-200 px-3 py-1.5 text-right font-mono text-ink-900">{{ $filas->sum($columnaTotal) }}</td>
+                                    @for ($k = $columnaTotal + 1; $k < count($columnas); $k++)
+                                        <td class="border border-ink-200"></td>
+                                    @endfor
                                 </tr>
                             @endif
                         </tbody>
