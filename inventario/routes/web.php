@@ -58,6 +58,8 @@ Route::middleware(['auth', 'can:gestionar-almacen'])->group(function () {
 });
 
 Route::middleware(['auth', 'can:gestionar-inventario'])->group(function () {
+    Route::get('/consumos/orden/{orden}/editar', [ConsumoController::class, 'editarOrden'])->name('consumos.orden.editar');
+    Route::put('/consumos/orden/{orden}', [ConsumoController::class, 'actualizarOrden'])->name('consumos.orden.actualizar');
     Route::patch('/consumos/{consumo}/tecnico', [ConsumoController::class, 'cambiarTecnico'])->name('consumos.cambiar-tecnico');
     Route::delete('/productos/eliminar-multiple', [ProductoController::class, 'destroyMultiple'])->name('productos.destroy-multiple');
     Route::resource('productos', ProductoController::class)->except(['show']);
