@@ -17,12 +17,39 @@
                            class="rounded-xl bg-white border border-ink-200 text-ink-900 text-xs py-2 px-3 focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 font-mono shadow-xs" />
                 </div>
 
-                @if($fecha !== now()->toDateString())
+                @if($fecha !== now()->toDateString() && $serie === '')
                     <a href="{{ route('consumos.index') }}" class="text-xs text-brand-600 hover:underline flex items-center gap-1 font-semibold">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                         </svg>
                         <span>Volver a hoy</span>
+                    </a>
+                @endif
+            </form>
+
+            <!-- Buscador por serie (busca en todas las fechas) -->
+            <form method="GET" action="{{ route('consumos.index') }}" class="flex items-center gap-2" role="search">
+                <div class="relative">
+                    <svg class="w-4 h-4 text-ink-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                    </svg>
+                    <input type="search"
+                           name="serie"
+                           value="{{ $serie }}"
+                           placeholder="Buscar por serial…"
+                           aria-label="Buscar salidas por serial"
+                           class="w-56 sm:w-64 rounded-xl bg-white border border-ink-200 text-ink-900 text-xs py-2 pl-9 pr-3 focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 font-mono shadow-xs" />
+                </div>
+                <button type="submit"
+                        class="px-3.5 py-2 rounded-xl bg-ink-900 hover:bg-ink-800 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer">
+                    Buscar
+                </button>
+                @if ($serie !== '')
+                    <a href="{{ route('consumos.index') }}" class="text-xs text-brand-600 hover:underline flex items-center gap-1 font-semibold">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                        <span>Limpiar</span>
                     </a>
                 @endif
             </form>
@@ -101,17 +128,26 @@
                         </svg>
                     </div>
                     <h3 class="text-base font-bold text-ink-900">
-                        {{ $fecha === now()->toDateString() ? 'No hay órdenes de salida hoy' : 'No hay órdenes de salida en esta fecha' }}
+                        @if ($serie !== '')
+                            Ninguna salida tiene un equipo con el serial «<span class="font-mono">{{ $serie }}</span>»
+                        @else
+                            {{ $fecha === now()->toDateString() ? 'No hay órdenes de salida hoy' : 'No hay órdenes de salida en esta fecha' }}
+                        @endif
                     </h3>
                 </div>
             @else
+                @if ($serie !== '')
+                    <div class="px-6 py-3 border-b border-ink-200 bg-brand-50 text-xs text-ink-700">
+                        Salidas de todas las fechas con un equipo cuyo serial contiene «<span class="font-mono font-semibold">{{ $serie }}</span>»
+                    </div>
+                @endif
                 <div class="overflow-x-auto">
                     <table class="tabla-responsiva w-full text-left border-collapse">
                         <thead>
                             <tr class="border-b border-ink-200 bg-ink-50 text-[11px] font-bold uppercase tracking-wider text-ink-500">
                                 <th class="py-4 px-6">Orden</th>
                                 <th class="py-4 px-6">Técnico</th>
-                                <th class="py-4 px-6">Hora</th>
+                                <th class="py-4 px-6">{{ $serie !== '' ? 'Fecha' : 'Hora' }}</th>
                                 <th class="py-4 px-6">Equipos</th>
                                 <th class="py-4 px-6 text-right">Acciones</th>
                             </tr>
@@ -148,6 +184,9 @@
 
                                     <!-- Hora -->
                                     <td class="py-4 px-6 whitespace-nowrap text-xs text-ink-500 font-mono">
+                                        @if ($serie !== '')
+                                            {{ \Carbon\Carbon::parse($orden->fecha)->format('d/m/Y') }}
+                                        @endif
                                         {{ $orden->created_at?->format('H:i') ?? '—' }}
                                     </td>
 
@@ -156,6 +195,11 @@
                                         {{ $orden->consumos_count }} {{ $orden->consumos_count === 1 ? 'equipo' : 'equipos' }}
                                         @if ((int) $orden->consumos_sum_cantidad !== $orden->consumos_count || $orden->consumos->contains(fn ($c) => $c->producto?->esMetros()))
                                             <span class="text-ink-500 font-normal">· {{ $orden->resumenCantidades() }}</span>
+                                        @endif
+                                        @if ($serie !== '')
+                                            @foreach ($orden->consumos->filter(fn ($c) => str_contains(mb_strtolower($c->numero_serie), mb_strtolower($serie))) as $encontrado)
+                                                <span class="block mt-1 font-mono text-[11px] font-normal text-brand-700">{{ $encontrado->numero_serie }}</span>
+                                            @endforeach
                                         @endif
                                     </td>
 
@@ -186,7 +230,7 @@
         @foreach ($ordenes as $orden)
             <div x-show="modalOrden === {{ $orden->id_orden }}"
                  x-data="{
-                     buscarSerie: '',
+                     buscarSerie: @js($serie),
                      series: @js($orden->consumos->pluck('numero_serie')->values()),
                      coincide(serie) {
                          const q = this.buscarSerie.trim().toLowerCase();
@@ -196,7 +240,7 @@
                          return this.series.filter(s => this.coincide(s)).length;
                      }
                  }"
-                 x-effect="if (modalOrden === {{ $orden->id_orden }}) { $nextTick(() => $refs.buscadorSerie && $refs.buscadorSerie.focus()); } else { buscarSerie = ''; }"
+                 x-effect="if (modalOrden === {{ $orden->id_orden }}) { $nextTick(() => $refs.buscadorSerie && $refs.buscadorSerie.focus()); } else { buscarSerie = @js($serie); }"
                  x-cloak
                  x-transition.opacity
                  class="fixed inset-0 z-50 overflow-y-auto flex items-end sm:items-center justify-center p-0 sm:p-4 bg-ink-950/40 backdrop-blur-sm"
