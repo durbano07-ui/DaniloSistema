@@ -26,12 +26,20 @@ class ConsumoController extends Controller
     {
         // Por defecto se muestran las órdenes de salida del día actual
         $fecha = $request->input('fecha', now()->toDateString());
+        $serie = trim((string) $request->input('serie', ''));
 
         $query = OrdenSalida::with(['usuario', 'consumos.producto.categoria', 'consumos.notas.usuario'])
             ->withCount('consumos')
             ->withSum('consumos', 'cantidad')
-            ->whereDate('fecha', $fecha)
             ->latest('id_orden');
+
+        // Al buscar por serie se revisan las órdenes de todas las fechas
+        if ($serie !== '') {
+            $patron = '%'.addcslashes($serie, '%_\\').'%';
+            $query->whereHas('consumos', fn ($q) => $q->where('numero_serie', 'like', $patron));
+        } else {
+            $query->whereDate('fecha', $fecha);
+        }
 
         // Si es Técnico, filtra sus propias órdenes; el Almacenista y Administrador pueden ver todas
         if ($request->user()?->tieneRol('Tecnico')) {
@@ -40,7 +48,7 @@ class ConsumoController extends Controller
 
         $ordenes = $query->paginate(15)->withQueryString();
 
-        return view('consumos.index', compact('ordenes', 'fecha'));
+        return view('consumos.index', compact('ordenes', 'fecha', 'serie'));
     }
 
     /**
